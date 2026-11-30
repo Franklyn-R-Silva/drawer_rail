@@ -8,7 +8,8 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17139/badge)](https://www.bestpractices.dev/projects/17139)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A collapsible, themeable **side navigation drawer** for Flutter.
+Flutter's `NavigationRail` and `NavigationDrawer` in one widget: a themeable
+side navigation panel that collapses to an icon rail.
 
 ### [▶ Try the live demo](https://franklyn-r-silva.github.io/drawer_rail/)
 
