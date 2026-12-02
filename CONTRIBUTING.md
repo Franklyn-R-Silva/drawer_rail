@@ -136,6 +136,7 @@ Every PR runs these, and a PR is merged only when they are green:
 | `test (stable)` | the suite and the example's smoke test on stable Flutter |
 | `test (beta)` | the same on the next Flutter |
 | `min Flutter (3.32.0)` | analyze and the suite on the oldest Flutter `pubspec.yaml` claims |
+| `build iOS` | `flutter build ios --no-codesign` of the example on macOS, its iOS runner generated in the job |
 | `pana` | pub.dev's scorer; fails on any pub point below the maximum (160/160) |
 | `build demo` | builds the example for the web, as the live demo is built |
 | `dependency review` | fails if the PR adds a package or action with a known vulnerability |
