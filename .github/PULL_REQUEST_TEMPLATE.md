@@ -17,3 +17,10 @@ Closes #
      format, analyze and the full suite on every PR, so you don't have to tick
      boxes. If a check goes red and you're not sure why, say so — help is part
      of the review. -->
+
+Manually verified on: <!-- device or browser, OS and Flutter version; or "not run by hand" -->
+
+## Where I found this
+
+<!-- For a bug: the app or screen where you hit it, and a link if it is public.
+     Leave it out otherwise. -->
