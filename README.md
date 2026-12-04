@@ -86,7 +86,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.8.1
+  drawer_rail: ^0.9.0
 ```
 
 Or let pub add it for you:
