@@ -2,6 +2,40 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## Unreleased
+
+- **New: screen readers hear the drawer.** Links, group headers and rail
+  buttons are buttons; the current item reads as selected, in the panel, the
+  rail and a flyout; a group says whether it is open (#16).
+- **New: `DrawerRailLabels.clearSearchTooltip`.** The clear-search button had
+  no tooltip, so a screen reader announced it only as "button" (#13).
+- **Search folds more accented letters**: Polish, Czech and Slovak, Nordic,
+  Romanian, Turkish and Hungarian ones, so `lodz` finds `Łódź` (#14).
+- **New: register `DrawerRailTheme` once in `ThemeData.extensions`.** It is
+  now a `ThemeExtension`, so a drawer with no `theme:` picks it up, and light
+  and dark themes animate it with the rest of the app. An explicit `theme:`
+  still wins. `DrawerRail.theme` is now nullable (#40).
+- **New: `DrawerRailLabels.fromMaterial`.** Takes the search hint and the
+  tooltips, the clear button's included, from `MaterialLocalizations`,
+  already translated in every language `flutter_localizations` ships (#41).
+- **New: disabled links.** `DrawerLink(enabled: false)` draws the link muted
+  and makes it inert: no tap, no hover activation, no Tab stop (#43).
+- **New: search from the keyboard.** Enter opens the first result that is
+  not disabled; Escape
+  clears the field, and on an empty field ends a search the rail's button
+  opened (#39).
+- **New: duplicate entry ids fail loudly in debug builds** instead of
+  highlighting two items at once (#42).
+- **Fix: a trailing space found nothing.** Phone keyboards add one after a
+  suggestion, so `Settings ` showed "No results found"; the query is now
+  trimmed (#38).
+- **Fix: a text badge's dot vanished on the selected rail item**, drawn in
+  the same color as the pill under it (#35).
+- **Fix: right-to-left layout.** Group children are indented from the start
+  edge, a badge keeps its gap from the label, and the rail dot mirrors (#36).
+- **Fix: `AnimatedPressCard(onTap: null)` was still a Tab stop** and showed a
+  splash when pressed (#37).
+
 ## 0.8.1
 
 No API changes: this release brings the new README and docs to pub.dev.

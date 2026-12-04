@@ -153,15 +153,15 @@ class _AnimatedPressCardState extends State<AnimatedPressCard>
   }
 
   void _onTapDown(TapDownDetails _) {
-    if (widget.onTap != null && _scales) _controller.forward();
+    if (_scales) _controller.forward();
   }
 
   void _onTapUp(TapUpDetails _) {
-    if (widget.onTap != null && _scales) _controller.reverse();
+    if (_scales) _controller.reverse();
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null && _scales) _controller.reverse();
+    if (_scales) _controller.reverse();
   }
 
   @override
@@ -206,9 +206,11 @@ class _AnimatedPressCardState extends State<AnimatedPressCard>
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.onTap,
-              onTapDown: _onTapDown,
-              onTapUp: _onTapUp,
-              onTapCancel: _onTapCancel,
+              // InkWell counts itself enabled when any of these is set, so an
+              // inert card handed them stayed a Tab stop and still splashed.
+              onTapDown: active ? _onTapDown : null,
+              onTapUp: active ? _onTapUp : null,
+              onTapCancel: active ? _onTapCancel : null,
               // Stated rather than inherited, so the pointer is guaranteed to
               // become a hand over anything tappable and to revert over
               // anything that is not.

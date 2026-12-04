@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 // supports older Flutter versions.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -46,6 +47,11 @@ void main() {
       expect(translated.searchHint, 'Buscar...');
       expect(translated.noResults, 'Nenhum resultado');
       expect(translated.expandTooltip, labels.expandTooltip);
+      expect(
+        labels.copyWith(clearSearchTooltip: 'Limpar').clearSearchTooltip,
+        'Limpar',
+      );
+      expect(translated.clearSearchTooltip, 'Clear search');
     });
 
     test('labels compare by value', () {
@@ -56,6 +62,10 @@ void main() {
       expect(
         const DrawerRailLabels(searchHint: 'a'),
         isNot(const DrawerRailLabels(searchHint: 'b')),
+      );
+      expect(
+        const DrawerRailLabels(clearSearchTooltip: 'a'),
+        isNot(const DrawerRailLabels(clearSearchTooltip: 'b')),
       );
     });
   });
@@ -380,6 +390,39 @@ void main() {
 
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Home'), findsNothing);
+      expect(find.byTooltip('Clear search'), findsOneWidget);
+    });
+
+    testWidgets('search ignores diacritics both ways', (tester) async {
+      DrawerLink link(String id, String label) =>
+          DrawerLink(id: id, icon: Icons.circle, label: label, onTap: (_) {});
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              link('acao', 'Ação'),
+              link('plain', 'acao'),
+              link('lodz', 'Łódź'),
+            ],
+          ),
+        ),
+      );
+      Future<void> search(String query) async {
+        await tester.enterText(find.byType(TextField), query);
+        await tester.pumpAndSettle();
+      }
+
+      await search('acao');
+      expect(find.text('Ação'), findsOneWidget);
+      expect(find.text('Łódź'), findsNothing);
+
+      await search('AÇÃO');
+      expect(find.text('acao'), findsOneWidget, reason: 'lowercased first');
+
+      await search('lodz');
+      expect(find.text('Łódź'), findsOneWidget);
+      expect(find.text('Ação'), findsNothing);
     });
 
     testWidgets('showSearch:false hides the search field and rail button',
@@ -2133,6 +2176,783 @@ void main() {
       expect(find.byIcon(Icons.home), findsOneWidget, reason: 'rail too');
     });
   });
+
+  group('DrawerRailTheme as a ThemeExtension (#40)', () {
+    /// Lays out a drawer inside an app whose [ThemeData] registers a
+    /// [DrawerRailTheme] 320 wide (the default is 300), and returns its width.
+    Future<double> widthIn(
+      WidgetTester tester, {
+      DrawerRailTheme? theme,
+    }) async {
+      final controller = DrawerRailController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            extensions: const [DrawerRailTheme(expandedWidth: 320)],
+          ),
+          home: Scaffold(
+            body: DrawerRail(
+              controller: controller,
+              entries: const [DrawerSection('Main')],
+              theme: theme,
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(DrawerRail)).width;
+    }
+
+    testWidgets('a drawer with no theme: picks up the extension',
+        (tester) async {
+      expect(await widthIn(tester), 320);
+    });
+
+    testWidgets('an explicit theme: wins over the extension', (tester) async {
+      expect(
+        await widthIn(tester, theme: const DrawerRailTheme(expandedWidth: 260)),
+        260,
+      );
+    });
+
+    const black = Color(0xFF000000);
+    const white = Color(0xFFFFFFFF);
+    const a = DrawerRailTheme(
+      expandedWidth: 200,
+      selectedColor: black,
+      backgroundColor: black,
+    );
+    const b = DrawerRailTheme(
+      expandedWidth: 400,
+      selectedColor: white,
+      hoverEffect: DrawerHoverEffect.highlight,
+    );
+
+    test('lerp blends a double', () {
+      expect(a.lerp(b, 0).expandedWidth, 200);
+      expect(a.lerp(b, 0.5).expandedWidth, 300);
+      expect(a.lerp(b, 1).expandedWidth, 400);
+    });
+
+    test('lerp blends a color both themes set', () {
+      expect(a.lerp(b, 0).selectedColor, black);
+      expect(a.lerp(b, 0.5).selectedColor, Color.lerp(black, white, 0.5));
+      expect(a.lerp(b, 1).selectedColor, white);
+    });
+
+    test('lerp switches, never blends, a color only one theme sets', () {
+      // null means "derive from the ColorScheme"; blending towards it would
+      // fade the color to transparent instead.
+      expect(a.lerp(b, 0).backgroundColor, black);
+      expect(a.lerp(b, 0.25).backgroundColor, black);
+      expect(a.lerp(b, 0.5).backgroundColor, isNull);
+      expect(a.lerp(b, 1).backgroundColor, isNull);
+    });
+
+    test('lerp switches an enum halfway', () {
+      expect(a.lerp(b, 0).hoverEffect, DrawerHoverEffect.shadow);
+      expect(a.lerp(b, 0.5).hoverEffect, DrawerHoverEffect.highlight);
+      expect(a.lerp(b, 1).hoverEffect, DrawerHoverEffect.highlight);
+    });
+  });
+
+  group('search: issues #38–#39', () {
+    late DrawerRailController controller;
+    late List<String> opened;
+
+    setUp(() {
+      controller = DrawerRailController();
+      opened = [];
+    });
+    tearDown(() => controller.dispose());
+
+    Widget drawer() => _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerLink(
+                id: 'home',
+                icon: Icons.home,
+                label: 'Home',
+                onTap: (_) => opened.add('home'),
+              ),
+              DrawerLink(
+                id: 'settings',
+                icon: Icons.settings,
+                label: 'Settings',
+                onTap: (_) => opened.add('settings'),
+              ),
+            ],
+          ),
+        );
+
+    testWidgets('a trailing space still finds the link', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), 'Settings ');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
+      expect(find.text('No results found'), findsNothing);
+    });
+
+    testWidgets('a query of only spaces hides nothing', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('No results found'), findsNothing);
+      expect(
+        find.byIcon(Icons.close_rounded),
+        findsOneWidget,
+        reason: 'the field is not empty, so it can still be cleared',
+      );
+    });
+
+    testWidgets('Enter opens the top result', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), 'sett');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(opened, ['settings']);
+      expect(controller.selectedId, 'settings');
+    });
+
+    testWidgets('Enter skips a disabled top result', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerLink(
+                id: 'setup',
+                icon: Icons.lock,
+                label: 'Setup',
+                enabled: false,
+                onTap: (_) => opened.add('setup'),
+              ),
+              DrawerLink(
+                id: 'settings',
+                icon: Icons.settings,
+                label: 'Settings',
+                onTap: (_) => opened.add('settings'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'set');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(opened, ['settings']);
+    });
+
+    testWidgets('Enter with no results opens nothing', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty);
+      expect(controller.selectedId, isNull);
+    });
+
+    testWidgets('Enter with only spaces typed opens nothing', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), '  ');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(opened, isEmpty, reason: 'every link matches, none was sought');
+      expect(controller.selectedId, isNull);
+    });
+
+    testWidgets('Escape clears the query', (tester) async {
+      await tester.pumpWidget(drawer());
+
+      await tester.enterText(find.byType(TextField), 'sett');
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty,
+      );
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+    });
+
+    testWidgets('Escape clears, then ends a search the rail opened',
+        (tester) async {
+      controller.setCollapsed(true);
+      await tester.pumpWidget(drawer());
+
+      await tester.tap(find.byIcon(Icons.search_rounded));
+      await tester.pumpAndSettle();
+      expect(controller.railCollapsed, isFalse);
+
+      await tester.enterText(find.byType(TextField), 'sett');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(controller.railCollapsed, isFalse, reason: 'only cleared');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(controller.railCollapsed, isTrue, reason: 'back to the rail');
+      expect(controller.collapsed, isTrue);
+      expect(opened, isEmpty);
+    });
+  });
+  group('issues #41–#42', () {
+    late DrawerRailController controller;
+
+    setUp(() => controller = DrawerRailController());
+    tearDown(() => controller.dispose());
+
+    DrawerLink link(String id) =>
+        DrawerLink(id: id, icon: Icons.home, label: id, onTap: (_) {});
+
+    DrawerGroup folder(String id, List<DrawerLink> children) => DrawerGroup(
+          id: id,
+          icon: Icons.folder,
+          label: id,
+          children: children,
+        );
+
+    test('fromMaterial takes the English Material strings', () {
+      final labels =
+          DrawerRailLabels.fromMaterial(const DefaultMaterialLocalizations());
+      expect(labels.searchHint, 'Search');
+      expect(labels.searchTooltip, 'Search');
+      expect(labels.expandTooltip, 'Expand');
+      expect(labels.collapseTooltip, 'Collapse');
+      expect(labels.clearSearchTooltip, 'Clear text');
+      expect(labels.noResults, 'No results found');
+    });
+
+    test('fromMaterial maps each Material string to its own label', () {
+      final labels = DrawerRailLabels.fromMaterial(
+        const _DistinctLocalizations(),
+        noResults: 'none',
+      );
+      expect(labels.searchHint, 'search label');
+      expect(labels.searchTooltip, 'search label');
+      expect(labels.expandTooltip, 'collapsed hint');
+      expect(labels.collapseTooltip, 'expanded hint');
+      expect(labels.clearSearchTooltip, 'clear tooltip');
+      expect(labels.noResults, 'none');
+    });
+
+    testWidgets('two links with one id throw', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(controller: controller, entries: [link('a'), link('a')]),
+        ),
+      );
+      expect(tester.takeException(), isFlutterError);
+    });
+
+    testWidgets('a group child reusing a link id throws', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              link('a'),
+              folder('g', [link('a')]),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isFlutterError);
+    });
+
+    testWidgets('unique ids do not throw', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              link('a'),
+              folder('g', [link('b')]),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('new entries with a duplicate throw on rebuild',
+        (tester) async {
+      Widget app(List<DrawerEntry> entries) =>
+          _wrap(DrawerRail(controller: controller, entries: entries));
+      await tester.pumpWidget(app([link('a'), link('b')]));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(app([link('a'), link('a')]));
+      expect(tester.takeException(), isFlutterError);
+    });
+  });
+
+  group('issues #35–#37, #43', () {
+    /// The badge dot of the rail button showing [icon].
+    Finder railDot(IconData icon) => find.descendant(
+          of: find
+              .ancestor(of: find.byIcon(icon), matching: find.byType(Stack))
+              .first,
+          matching: find.byType(Container),
+        );
+
+    testWidgets('#35: a text badge dot stays visible on the selected rail item',
+        (tester) async {
+      final controller =
+          DrawerRailController(collapsed: true, selectedId: 'home');
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerLink(
+                id: 'home',
+                icon: Icons.home,
+                label: 'Home',
+                badge: const DrawerBadge.text('New'),
+                onTap: (_) {},
+              ),
+              DrawerLink(
+                id: 'settings',
+                icon: Icons.settings,
+                label: 'Settings',
+                badge: const DrawerBadge.text('New'),
+                onTap: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final scheme =
+          Theme.of(tester.element(find.byType(DrawerRail))).colorScheme;
+      Color? dotColor(IconData icon) =>
+          (tester.widget<Container>(railDot(icon)).decoration! as BoxDecoration)
+              .color;
+      expect(dotColor(Icons.home), scheme.onPrimary, reason: 'on the pill');
+      expect(dotColor(Icons.settings), scheme.primary);
+    });
+
+    testWidgets('#36: RTL indents group children and keeps the badge gap',
+        (tester) async {
+      final controller = DrawerRailController(initiallyExpanded: {'reports'});
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: DrawerRail(
+              controller: controller,
+              entries: [
+                DrawerLink(
+                  id: 'home',
+                  icon: Icons.home,
+                  label: 'Home',
+                  badge: const DrawerBadge.count(2),
+                  onTap: (_) {},
+                ),
+                DrawerGroup(
+                  id: 'reports',
+                  icon: Icons.bar_chart,
+                  label: 'Reports',
+                  children: [
+                    DrawerLink(
+                      id: 'sales',
+                      icon: Icons.attach_money,
+                      label: 'Sales',
+                      badge: const DrawerBadge.text('New'),
+                      onTap: (_) {},
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // In RTL the icons sit at the right, so the indent pushes leftwards.
+      expect(
+        tester.getRect(find.byIcon(Icons.home)).right -
+            tester.getRect(find.byIcon(Icons.attach_money)).right,
+        moreOrLessEquals(const DrawerRailTheme().groupChildIndent),
+      );
+      final pill = tester.getRect(
+        find
+            .ancestor(of: find.text('New'), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect(
+        tester.getRect(find.text('Sales')).left - pill.right,
+        moreOrLessEquals(8),
+      );
+
+      controller.setCollapsed(true);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(railDot(Icons.home)).dx,
+        lessThan(tester.getCenter(find.byIcon(Icons.home)).dx),
+        reason: 'the rail dot sits at the top-start corner, mirrored',
+      );
+    });
+
+    testWidgets('#37: an AnimatedPressCard without onTap is no focus stop',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          Column(
+            children: [
+              const AnimatedPressCard(child: Text('inert')),
+              AnimatedPressCard(onTap: () {}, child: const Text('live')),
+            ],
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text('live'))).hasPrimaryFocus,
+        isTrue,
+      );
+
+      // Alone, so its label cannot merge into the live card's node.
+      await tester.pumpWidget(
+        _wrap(const AnimatedPressCard(child: Text('inert'))),
+      );
+      expect(
+        tester.getSemantics(find.text('inert')),
+        // isSemantics replaces it from Flutter 3.40; 3.32, the floor, lacks it.
+        // ignore: deprecated_member_use
+        containsSemantics(isFocusable: false),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('#43: a disabled link does nothing in the panel or the rail',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final controller = DrawerRailController();
+      addTearDown(controller.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerLink(
+                id: 'home',
+                icon: Icons.home,
+                label: 'Home',
+                onTap: (_) {},
+              ),
+              DrawerLink(
+                id: 'settings',
+                icon: Icons.settings,
+                label: 'Settings',
+                onTap: (_) {},
+              ),
+              DrawerLink(
+                id: 'locked',
+                icon: Icons.lock,
+                label: 'Locked',
+                enabled: false,
+                onTap: (_) => taps++,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Locked'));
+      await tester.pumpAndSettle();
+      expect(taps, 0);
+      expect(controller.selectedId, isNull);
+      expect(
+        tester.widget<Text>(find.text('Locked')).style?.color?.a,
+        closeTo(0.38, 0.01),
+        reason: 'muted',
+      );
+      expect(
+        tester.getSemantics(find.text('Locked')),
+        // ignore: deprecated_member_use
+        containsSemantics(
+          isFocusable: false,
+          hasTapAction: false,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+
+      controller.setCollapsed(true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.lock));
+      await tester.pumpAndSettle();
+      expect(taps, 0);
+      expect(controller.selectedId, isNull);
+      expect(
+        tester.getSemantics(find.byIcon(Icons.lock)),
+        // ignore: deprecated_member_use
+        containsSemantics(
+          isFocusable: false,
+          hasTapAction: false,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('#43: a disabled link does nothing in a rail flyout',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final controller = DrawerRailController(collapsed: true);
+      addTearDown(controller.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerGroup(
+                id: 'reports',
+                icon: Icons.bar_chart,
+                label: 'Reports',
+                children: [
+                  DrawerLink(
+                    id: 'sales',
+                    icon: Icons.attach_money,
+                    label: 'Sales',
+                    onTap: (_) {},
+                  ),
+                  DrawerLink(
+                    id: 'locked',
+                    icon: Icons.lock,
+                    label: 'Locked',
+                    enabled: false,
+                    onTap: (_) => taps++,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.bar_chart));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.text('Locked')),
+        // ignore: deprecated_member_use
+        containsSemantics(hasEnabledState: true, isEnabled: false),
+      );
+      await tester.tap(find.text('Locked'));
+      await tester.pumpAndSettle();
+      expect(taps, 0);
+      expect(controller.selectedId, isNull);
+      handle.dispose();
+    });
+
+    testWidgets('#43: resting on a disabled link does nothing under hover',
+        (tester) async {
+      final controller = DrawerRailController();
+      addTearDown(controller.dispose);
+      var taps = 0;
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            theme: const DrawerRailTheme(
+              linkTrigger: DrawerActivationMode.hover,
+            ),
+            entries: [
+              DrawerLink(
+                id: 'locked',
+                icon: Icons.lock,
+                label: 'Locked',
+                enabled: false,
+                onTap: (_) => taps++,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.text('Locked')));
+      await tester.pump(const Duration(milliseconds: 400)); // > dwell 300
+      await tester.pumpAndSettle();
+      expect(taps, 0);
+      expect(controller.selectedId, isNull);
+    });
+  });
+
+  group('screen readers (#16)', () {
+    late DrawerRailController controller;
+
+    setUp(() => controller = DrawerRailController(selectedId: 'home'));
+    tearDown(() => controller.dispose());
+
+    Widget drawer() => _wrap(
+          DrawerRail(
+            controller: controller,
+            showSearch: false,
+            entries: [
+              DrawerLink(
+                id: 'home',
+                icon: Icons.home,
+                label: 'Home',
+                onTap: (_) {},
+              ),
+              DrawerLink(
+                id: 'settings',
+                icon: Icons.settings,
+                label: 'Settings',
+                onTap: (_) {},
+              ),
+              DrawerGroup(
+                id: 'reports',
+                icon: Icons.bar_chart,
+                label: 'Reports',
+                children: [
+                  DrawerLink(
+                    id: 'sales',
+                    icon: Icons.attach_money,
+                    label: 'Sales',
+                    onTap: (_) {},
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+    testWidgets('a panel link is a button that says whether it is current',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(drawer());
+
+      expect(
+        tester.getSemantics(find.text('Home')),
+        // ignore: deprecated_member_use
+        containsSemantics(isButton: true, isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Settings')),
+        // ignore: deprecated_member_use
+        containsSemantics(isButton: true, isSelected: false),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a panel group says whether it is open', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(drawer());
+
+      expect(
+        tester.getSemantics(find.text('Reports')),
+        // ignore: deprecated_member_use
+        containsSemantics(
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+      await tester.tap(find.text('Reports'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Reports')),
+        // ignore: deprecated_member_use
+        containsSemantics(hasExpandedState: true, isExpanded: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the rail exposes selection and an open flyout',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(drawer());
+      controller.setCollapsed(true);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.byIcon(Icons.home)),
+        // ignore: deprecated_member_use
+        containsSemantics(isButton: true, isSelected: true),
+      );
+
+      controller.select('sales');
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.byIcon(Icons.bar_chart)),
+        // ignore: deprecated_member_use
+        containsSemantics(
+          isButton: true,
+          isSelected: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+        reason: 'a group holding the current page reads as selected',
+      );
+
+      await tester.tap(find.byIcon(Icons.bar_chart));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.byIcon(Icons.bar_chart)),
+        // ignore: deprecated_member_use
+        containsSemantics(hasExpandedState: true, isExpanded: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Sales')),
+        // ignore: deprecated_member_use
+        containsSemantics(isSelected: true),
+      );
+      handle.dispose();
+    });
+  });
+}
+
+/// Material strings that all differ, so a swapped pair shows.
+class _DistinctLocalizations extends DefaultMaterialLocalizations {
+  const _DistinctLocalizations();
+
+  @override
+  String get searchFieldLabel => 'search label';
+
+  @override
+  String get collapsedIconTapHint => 'collapsed hint';
+
+  @override
+  String get expandedIconTapHint => 'expanded hint';
+
+  @override
+  String get clearButtonTooltip => 'clear tooltip';
 }
 
 /// A shell that rebuilds whenever the controller notifies, the way apps size

@@ -90,6 +90,7 @@ class DrawerLink extends DrawerEntry {
     this.badge,
     this.danger = false,
     this.selectedIcon,
+    this.enabled = true,
   });
 
   /// A stable, unique identifier used for selection highlighting.
@@ -114,6 +115,14 @@ class DrawerLink extends DrawerEntry {
   /// Whether this link uses destructive styling (e.g. "Sign out"), tinting the
   /// icon and label with the error color.
   final bool danger;
+
+  /// Whether the link can be opened. Defaults to `true`.
+  ///
+  /// A disabled link is still shown, muted, for a destination the user cannot
+  /// open yet (behind a plan, a permission or a feature flag): tapping it,
+  /// resting on it under hover activation, or choosing it from the search does
+  /// nothing, and it is not a keyboard focus stop.
+  final bool enabled;
 }
 
 /// An expandable group of [DrawerLink]s, for example `"Reports"` containing

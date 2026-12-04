@@ -88,6 +88,16 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the search field: the clear button is labeled', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pumpDrawer(tester);
+    await tester.enterText(find.byType(TextField), 'sales');
+    await tester.pumpAndSettle();
+
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
   // In the rail the tooltip is the button's only label.
   testWidgets(
       'the rail: every icon button is labeled and meets the Android and iOS '

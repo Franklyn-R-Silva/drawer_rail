@@ -55,8 +55,11 @@ State lives in a plain `ChangeNotifier` (`DrawerRailController`), so there is
 - 🎞️ Every duration **and curve** exposed; honours the OS "reduce motion"
   setting automatically.
 - 🌍 Localizable chrome via `DrawerRailLabels`.
-- ⌨️ Keyboard-friendly: a rail button shows its label when it takes focus, and
-  the drawer stays out of an app-wide `SelectionArea`.
+- ⌨️ Keyboard-friendly: a rail button shows its label when it takes focus,
+  Enter and Escape work in the search field, and the drawer stays out of an
+  app-wide `SelectionArea`.
+- 🦻 Screen readers hear each item as a button, which one is current, and
+  whether a group is open.
 - 🧱 Custom header and footer slots (avatar, dark-mode toggle, sign out, …).
 - 🧪 No runtime dependencies beyond Flutter.
 
@@ -182,7 +185,11 @@ class _HomePageState extends State<HomePage> {
 
 `DrawerLink.onTap` receives the drawer's `BuildContext`, so you can navigate
 from it directly. Set `danger: true` for destructive items (e.g. sign out) to
-tint them with the error color.
+tint them with the error color, and `enabled: false` for one the user cannot
+open yet: it stays visible, muted, and ignores taps, hover and the keyboard.
+
+Every `id` must be unique across the whole list, group children included; a
+debug build throws if two match.
 
 Give a link a `selectedIcon` — typically the filled variant of an outlined
 icon — and it swaps in while the link is selected. A `DrawerGroup`'s
@@ -204,7 +211,12 @@ and focuses the field. It does not pin anything: picking a result, or tapping
 anywhere outside the drawer, puts back the rail the user chose, and
 `controller.collapsed` — the value you persist — never changes.
 
-- **Diacritics are ignored both ways**, so `acao` finds `Ação` and vice versa.
+- **Diacritics are ignored both ways**, so `acao` finds `Ação` and `lodz`
+  finds `Łódź`. Letters that stand for two (`ß`, `æ`, `œ`) are not folded.
+- **Spaces around the query are ignored**, like the one a phone keyboard adds
+  after a suggestion.
+- **Enter opens the first result; Escape clears the field**, and on an empty
+  field ends a search the rail's button opened.
 - **Group names match too.** Typing `repo` surfaces every link inside
   `Reports`, not just the children whose own label happens to carry the word.
 - Results are shown **flat** — sections and group headers drop away, because a
@@ -376,6 +388,27 @@ DrawerRail(
   // ...
 );
 ```
+
+### Set it once, in `ThemeData`
+
+`DrawerRailTheme` is a `ThemeExtension`. Register it in `ThemeData.extensions`
+and every `DrawerRail` without a `theme:` picks it up. Light and dark can
+differ, and switching between them animates the drawer with the rest of the
+app:
+
+```dart
+MaterialApp(
+  theme: ThemeData(
+    extensions: const [DrawerRailTheme(hoverEffect: DrawerHoverEffect.highlight)],
+  ),
+  darkTheme: ThemeData.dark().copyWith(
+    extensions: const [DrawerRailTheme(backgroundColor: Color(0xFF111318))],
+  ),
+  // DrawerRail(...) without a theme: picks the right one.
+)
+```
+
+An explicit `theme:` on a `DrawerRail` still wins over the extension.
 
 ### What each field actually does
 
@@ -673,6 +706,7 @@ DrawerRail(
     expandTooltip: 'Expandir',
     collapseTooltip: 'Recolher',
     searchTooltip: 'Buscar',
+    clearSearchTooltip: 'Limpar busca',
   ),
 );
 ```
@@ -683,6 +717,17 @@ Wire it to your existing delegate by building the labels from whatever
 
 ```dart
 labels: const DrawerRailLabels().copyWith(noResults: 'Nada encontrado'),
+```
+
+If the app already uses `flutter_localizations`, `DrawerRailLabels.fromMaterial`
+takes the search, clear and expand/collapse strings from `MaterialLocalizations`, in
+every language it ships. Material has no "no results" string, so pass your own:
+
+```dart
+labels: DrawerRailLabels.fromMaterial(
+  MaterialLocalizations.of(context),
+  noResults: AppLocalizations.of(context).noResults,
+),
 ```
 
 `DrawerRailLabels` and `DrawerBadge` compare by value, so rebuilding them inline
