@@ -86,7 +86,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.8.1
+  drawer_rail: ^0.9.0
 ```
 
 Or let pub add it for you:
@@ -427,7 +427,7 @@ change it. Defaults in parentheses.
 | `itemBorderRadius` (`14`) | Rounds each item's hover/selected background, the search field and flyout menus. |
 | `contentPadding` | Padding around the scrolling list as a whole. |
 | `itemPadding` | Padding *inside* each item — the main lever for row height in the panel. |
-| `groupChildIndent` (`24`) | How far a group's children are pushed right, so the hierarchy reads. |
+| `groupChildIndent` (`24`) | How far a group's children are indented from the start edge (the right one in a right-to-left app), so the hierarchy reads. |
 | `headerPadding` (`16, 12, 8, 8`) / `railHeaderPadding` (`12` above and below) | Padding around the header in the panel / in the rail. |
 | `searchPadding` (`16, 0, 16, 8`) | Padding around the search field. The field's own height comes from `searchDecoration`. |
 | `footerMaxHeight` (none) | The tallest the footer may grow. Taller footer content scrolls inside that height instead of taking room from the menu. |
@@ -438,8 +438,8 @@ change it. Defaults in parentheses.
 | Field | What it changes |
 | ----- | --------------- |
 | `backgroundColor` (`surface`) | The drawer surface. Also used as the opaque backing behind a lifted item, so hover shadows read as elevation instead of haze. |
-| `selectedColor` (`primary`) | Fill of the selected pill, and the badge dot in the rail. |
-| `onSelectedColor` (`onPrimary`) | Icon and label color *on top of* the selected pill. |
+| `selectedColor` (`primary`) | Fill of the selected pill, and a text badge's dot in the rail. |
+| `onSelectedColor` (`onPrimary`) | Icon and label color *on top of* the selected pill, and a text badge's dot on the selected rail item. |
 | `iconColor` / `labelColor` (`onSurface`) | Unselected icon / label color — in the panel, the rail *and* the flyouts. Overridden by the error color on `danger: true` links. |
 | `mutedColor` (`onSurfaceVariant`) | Secondary chrome: the collapse/expand and search buttons, the search field's icon, hint and clear button, group chevrons, the "no results" message. |
 | `dividerColor` (ambient) | The divider above the footer and the section dividers in the rail. |
@@ -480,7 +480,7 @@ change it. Defaults in parentheses.
 | Field | What it changes |
 | ----- | --------------- |
 | `clickableCursor` (`click`) | The cursor over every link, group header, rail button and flyout item. |
-| `inertCursor` (`basic`) | The cursor over the drawer's non-interactive chrome — background, section headers, dividers. This is what makes the pointer **revert** when it leaves an item instead of dragging the hand cursor around. |
+| `inertCursor` (`basic`) | The cursor over the drawer's non-interactive chrome — background, section headers, dividers — and over disabled links. This is what makes the pointer **revert** when it leaves an item instead of dragging the hand cursor around. |
 
 #### Text & icons
 
@@ -738,9 +738,10 @@ costs nothing and they can be asserted on directly in tests.
 Try it [in your browser](https://franklyn-r-silva.github.io/drawer_rail/), or
 run it yourself. A complete, runnable example lives in
 [`example/`](example/lib/main.dart): a
-header logo, a dark-mode footer toggle, badges, a group, and switches that flip
-**Open on hover** and **Close on exit** live, so you can feel the difference
-between click-driven and pointer-driven rather than guess at it. There is also a
+header logo, a dark-mode footer toggle, badges, two groups, and switches that
+flip **Open on hover**, **Close on exit** and **Accordion groups** live, so you
+can feel the difference between click-driven and pointer-driven rather than
+guess at it. There is also a
 button that swaps to a fully custom right-side theme.
 
 ```bash

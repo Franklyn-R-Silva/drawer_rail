@@ -188,7 +188,8 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// Inner padding of each link/group tile in the expanded panel.
   final EdgeInsetsGeometry itemPadding;
 
-  /// The left indentation of a group's child links in the expanded panel.
+  /// How far a group's child links are indented in the expanded panel, from
+  /// the start edge: the left one, or the right one in a right-to-left app.
   final double groupChildIndent;
 
   /// Padding around the header (the `headerBuilder` content and the collapse
@@ -220,7 +221,8 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// [ColorScheme.primary].
   final Color? selectedColor;
 
-  /// The foreground color used on top of [selectedColor]. Defaults to
+  /// The foreground color used on top of [selectedColor], including a text
+  /// badge's dot on the selected rail item. Defaults to
   /// [ColorScheme.onPrimary].
   final Color? onSelectedColor;
 
@@ -347,8 +349,9 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   final MouseCursor clickableCursor;
 
   /// The cursor shown over the drawer's non-interactive chrome — section
-  /// headers, dividers and the background — so the pointer reliably reverts
-  /// after leaving a clickable item. Defaults to [SystemMouseCursors.basic].
+  /// headers, dividers, the background and disabled links — so the pointer
+  /// reliably reverts after leaving a clickable item. Defaults to
+  /// [SystemMouseCursors.basic].
   final MouseCursor inertCursor;
 
   /// The shadow cast by the drawer. Defaults to a soft shadow on the outer

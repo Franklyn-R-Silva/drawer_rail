@@ -2,7 +2,10 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
-## Unreleased
+## 0.9.0
+
+`DrawerRail.theme` is now nullable, so code that reads the field (rather than
+passing it) may need a `!` or a fallback. Every call site keeps compiling.
 
 - **New: screen readers hear the drawer.** Links, group headers and rail
   buttons are buttons; the current item reads as selected, in the panel, the
