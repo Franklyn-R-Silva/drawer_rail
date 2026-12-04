@@ -35,7 +35,8 @@ class AnimatedPressCard extends StatefulWidget {
   /// The content of the card.
   final Widget child;
 
-  /// Called when the card is tapped. When `null`, press/hover effects are off.
+  /// Called when the card is tapped. When `null` the card is inert: no press or
+  /// hover effect, no splash, and no keyboard focus stop.
   final VoidCallback? onTap;
 
   /// The rounding used for the hover shadow/highlight.

@@ -365,9 +365,9 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                // Flip the pointer behavior live, so the difference between
-                // click-driven and hover-driven is something you can feel
-                // rather than read about.
+                // Flip the behavior live, so the difference between click- and
+                // hover-driven, or free and accordion groups, is something you
+                // can feel rather than read about.
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Card(

@@ -5,7 +5,7 @@
 Install with `flutter pub add drawer_rail` and import `package:drawer_rail/drawer_rail.dart`. Key facts:
 
 - Place `DrawerRail(controller: ..., entries: [...])` in a `Row` beside the content, not in `Scaffold.drawer`: it renders at a fixed width and animates it.
-- Entries are `DrawerSection` (a header; a divider in the rail), `DrawerLink` (`id`, `icon`, `label`, `onTap`, optional `badge`, `selectedIcon`, `danger`) and `DrawerGroup` (a link list; inline in the panel, a flyout in the rail).
+- Entries are `DrawerSection` (a header; a divider in the rail), `DrawerLink` (`id`, `icon`, `label`, `onTap`, optional `badge`, `selectedIcon`, `danger`, `enabled`) and `DrawerGroup` (a link list; inline in the panel, a flyout in the rail).
 - `controller.collapsed` is the pinned state to persist; `controller.railCollapsed` is what is on screen, which hover can change temporarily.
 - `DrawerRailTheme.hoverAdaptive()` makes the rail open on hover and close on exit; `selectOnTap: false` plus `controller.select(id)` lets a router drive the selection.
 - `DrawerRailLabels` localizes every built-in string (`DrawerRailLabels.fromMaterial` takes most of them from `MaterialLocalizations`); `DrawerRailController(accordion: true)` keeps one group open at a time.
@@ -13,7 +13,7 @@ Install with `flutter pub add drawer_rail` and import `package:drawer_rail/drawe
 ## Docs
 
 - [README](https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/README.md): The tour: quick start, entries, search, controller, every theme field, hover rules, header/footer, localization, FAQ
-- [Example](https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/example/lib/main.dart): The demo app: header, dark-mode footer, badges, groups, hover switches, a custom right-side theme
+- [Example](https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/example/lib/main.dart): The demo app: header, dark-mode footer, badges, groups, hover and accordion switches, a custom right-side theme
 - [Live demo](https://franklyn-r-silva.github.io/drawer_rail/): The example app built for the web
 
 ## Package

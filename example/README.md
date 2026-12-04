@@ -2,7 +2,9 @@
 
 A small app demonstrating [`drawer_rail`](https://pub.dev/packages/drawer_rail):
 
-- A header logo, a dark-mode footer toggle, badges and an expandable group.
+- A header logo, a dark-mode footer toggle, badges and two expandable groups.
+- Switches that flip **Open on hover**, **Close on exit** and **Accordion
+  groups** live.
 - A button to switch between the **default left drawer** and a **fully
   customized right-side drawer** (green accent, wider layout, flipped chevrons,
   non-uppercase sections).

@@ -96,8 +96,9 @@ example/
 
 Everything is in `test/drawer_rail_test.dart`, grouped by what it covers:
 `DrawerBadge`, `DrawerRailLabels`, `DrawerRailController` (and its hover
-groups), `DrawerRailTheme`, and `DrawerRail widget` for anything you can only
-see by pumping the widget. Add yours to the matching group; a bug fix gets a
+groups), `DrawerRailTheme`, `AnimatedPressCard`, and `DrawerRail widget` for
+anything you can only see by pumping the widget (plus a few `DrawerRail …`
+groups for one topic each, such as search keys or semantics). Add yours to the matching group; a bug fix gets a
 test that fails without the fix. The one exception is
 `test/accessibility_test.dart`, which runs Flutter's accessibility guidelines
 (`meetsGuideline`: labels, tap target sizes, text contrast) on the panel and the

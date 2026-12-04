@@ -68,6 +68,30 @@ void main() {
         isNot(const DrawerRailLabels(clearSearchTooltip: 'b')),
       );
     });
+
+    test('fromMaterial takes the English Material strings', () {
+      final labels =
+          DrawerRailLabels.fromMaterial(const DefaultMaterialLocalizations());
+      expect(labels.searchHint, 'Search');
+      expect(labels.searchTooltip, 'Search');
+      expect(labels.expandTooltip, 'Expand');
+      expect(labels.collapseTooltip, 'Collapse');
+      expect(labels.clearSearchTooltip, 'Clear text');
+      expect(labels.noResults, 'No results found');
+    });
+
+    test('fromMaterial maps each Material string to its own label', () {
+      final labels = DrawerRailLabels.fromMaterial(
+        const _DistinctLocalizations(),
+        noResults: 'none',
+      );
+      expect(labels.searchHint, 'search label');
+      expect(labels.searchTooltip, 'search label');
+      expect(labels.expandTooltip, 'collapsed hint');
+      expect(labels.collapseTooltip, 'expanded hint');
+      expect(labels.clearSearchTooltip, 'clear tooltip');
+      expect(labels.noResults, 'none');
+    });
   });
 
   group('DrawerRailController', () {
@@ -329,6 +353,41 @@ void main() {
         const Duration(milliseconds: 120),
         reason: 'a dwell delay gates an interaction, not a motion effect',
       );
+    });
+  });
+
+  group('AnimatedPressCard', () {
+    testWidgets('an AnimatedPressCard without onTap is no focus stop',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          Column(
+            children: [
+              const AnimatedPressCard(child: Text('inert')),
+              AnimatedPressCard(onTap: () {}, child: const Text('live')),
+            ],
+          ),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        Focus.of(tester.element(find.text('live'))).hasPrimaryFocus,
+        isTrue,
+      );
+
+      // Alone, so its label cannot merge into the live card's node.
+      await tester.pumpWidget(
+        _wrap(const AnimatedPressCard(child: Text('inert'))),
+      );
+      expect(
+        tester.getSemantics(find.text('inert')),
+        // isSemantics replaces it from Flutter 3.40; 3.32, the floor, lacks it.
+        // ignore: deprecated_member_use
+        containsSemantics(isFocusable: false),
+      );
+      handle.dispose();
     });
   });
 
@@ -2177,7 +2236,7 @@ void main() {
     });
   });
 
-  group('DrawerRailTheme as a ThemeExtension (#40)', () {
+  group('DrawerRailTheme as a ThemeExtension', () {
     /// Lays out a drawer inside an app whose [ThemeData] registers a
     /// [DrawerRailTheme] 320 wide (the default is 300), and returns its width.
     Future<double> widthIn(
@@ -2256,7 +2315,7 @@ void main() {
     });
   });
 
-  group('search: issues #38–#39', () {
+  group('DrawerRail search keys and spaces', () {
     late DrawerRailController controller;
     late List<String> opened;
 
@@ -2417,7 +2476,7 @@ void main() {
       expect(opened, isEmpty);
     });
   });
-  group('issues #41–#42', () {
+  group('DrawerRail duplicate ids', () {
     late DrawerRailController controller;
 
     setUp(() => controller = DrawerRailController());
@@ -2432,30 +2491,6 @@ void main() {
           label: id,
           children: children,
         );
-
-    test('fromMaterial takes the English Material strings', () {
-      final labels =
-          DrawerRailLabels.fromMaterial(const DefaultMaterialLocalizations());
-      expect(labels.searchHint, 'Search');
-      expect(labels.searchTooltip, 'Search');
-      expect(labels.expandTooltip, 'Expand');
-      expect(labels.collapseTooltip, 'Collapse');
-      expect(labels.clearSearchTooltip, 'Clear text');
-      expect(labels.noResults, 'No results found');
-    });
-
-    test('fromMaterial maps each Material string to its own label', () {
-      final labels = DrawerRailLabels.fromMaterial(
-        const _DistinctLocalizations(),
-        noResults: 'none',
-      );
-      expect(labels.searchHint, 'search label');
-      expect(labels.searchTooltip, 'search label');
-      expect(labels.expandTooltip, 'collapsed hint');
-      expect(labels.collapseTooltip, 'expanded hint');
-      expect(labels.clearSearchTooltip, 'clear tooltip');
-      expect(labels.noResults, 'none');
-    });
 
     testWidgets('two links with one id throw', (tester) async {
       await tester.pumpWidget(
@@ -2508,7 +2543,7 @@ void main() {
     });
   });
 
-  group('issues #35–#37, #43', () {
+  group('DrawerRail badge dots, RTL and disabled links', () {
     /// The badge dot of the rail button showing [icon].
     Finder railDot(IconData icon) => find.descendant(
           of: find
@@ -2517,7 +2552,7 @@ void main() {
           matching: find.byType(Container),
         );
 
-    testWidgets('#35: a text badge dot stays visible on the selected rail item',
+    testWidgets('a text badge dot stays visible on the selected rail item',
         (tester) async {
       final controller =
           DrawerRailController(collapsed: true, selectedId: 'home');
@@ -2555,7 +2590,7 @@ void main() {
       expect(dotColor(Icons.settings), scheme.primary);
     });
 
-    testWidgets('#36: RTL indents group children and keeps the badge gap',
+    testWidgets('RTL indents group children and keeps the badge gap',
         (tester) async {
       final controller = DrawerRailController(initiallyExpanded: {'reports'});
       addTearDown(controller.dispose);
@@ -2619,40 +2654,7 @@ void main() {
       );
     });
 
-    testWidgets('#37: an AnimatedPressCard without onTap is no focus stop',
-        (tester) async {
-      final handle = tester.ensureSemantics();
-      await tester.pumpWidget(
-        _wrap(
-          Column(
-            children: [
-              const AnimatedPressCard(child: Text('inert')),
-              AnimatedPressCard(onTap: () {}, child: const Text('live')),
-            ],
-          ),
-        ),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      expect(
-        Focus.of(tester.element(find.text('live'))).hasPrimaryFocus,
-        isTrue,
-      );
-
-      // Alone, so its label cannot merge into the live card's node.
-      await tester.pumpWidget(
-        _wrap(const AnimatedPressCard(child: Text('inert'))),
-      );
-      expect(
-        tester.getSemantics(find.text('inert')),
-        // isSemantics replaces it from Flutter 3.40; 3.32, the floor, lacks it.
-        // ignore: deprecated_member_use
-        containsSemantics(isFocusable: false),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('#43: a disabled link does nothing in the panel or the rail',
+    testWidgets('a disabled link does nothing in the panel or the rail',
         (tester) async {
       final handle = tester.ensureSemantics();
       final controller = DrawerRailController();
@@ -2726,7 +2728,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('#43: a disabled link does nothing in a rail flyout',
+    testWidgets('a disabled link does nothing in a rail flyout',
         (tester) async {
       final handle = tester.ensureSemantics();
       final controller = DrawerRailController(collapsed: true);
@@ -2776,7 +2778,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('#43: resting on a disabled link does nothing under hover',
+    testWidgets('resting on a disabled link does nothing under hover',
         (tester) async {
       final controller = DrawerRailController();
       addTearDown(controller.dispose);
@@ -2813,7 +2815,7 @@ void main() {
     });
   });
 
-  group('screen readers (#16)', () {
+  group('DrawerRail semantics', () {
     late DrawerRailController controller;
 
     setUp(() => controller = DrawerRailController(selectedId: 'home'));
