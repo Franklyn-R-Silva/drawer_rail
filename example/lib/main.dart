@@ -66,7 +66,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final _controller = DrawerRailController(selectedId: 'dashboard');
+  var _controller = DrawerRailController(selectedId: 'dashboard');
   String _title = 'Dashboard';
 
   /// Toggles between the default left drawer and a fully custom right one.
@@ -79,6 +79,25 @@ class _HomePageState extends State<HomePage> {
   /// Whether leaving the drawer with the pointer also closes a drawer that was
   /// left expanded — the other half of "opens and closes by itself".
   bool _autoCollapse = true;
+
+  /// Whether opening a group closes the one that was open.
+  bool _accordion = false;
+
+  /// `accordion` is fixed at construction, so the switch swaps the controller,
+  /// keeping what is collapsed and selected.
+  void _setAccordion(bool value) {
+    final old = _controller;
+    setState(() {
+      _accordion = value;
+      _controller = DrawerRailController(
+        accordion: value,
+        collapsed: old.collapsed,
+        selectedId: old.selectedId,
+      );
+    });
+    // After the drawer has moved its listener to the new one.
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
 
   @override
   void dispose() {
@@ -374,6 +393,14 @@ class _HomePageState extends State<HomePage> {
                           subtitle: const Text(
                             'Leaving the drawer also collapses one you left '
                             'expanded, without rewriting the pinned state.',
+                          ),
+                        ),
+                        SwitchListTile(
+                          value: _accordion,
+                          onChanged: _setAccordion,
+                          title: const Text('Accordion groups'),
+                          subtitle: const Text(
+                            'Opening a group closes the one that was open.',
                           ),
                         ),
                       ],

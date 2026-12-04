@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 // Flutter 3.50 moved this to package:material_ui; kept while the package
 // supports older Flutter versions.
 // ignore: deprecated_member_use
@@ -51,8 +53,12 @@ enum DrawerActivationMode {
 /// [DrawerRailTheme] only for the pieces you want to override — the whole
 /// surface (sizes, paddings, colors, text styles, icons, animation) is exposed
 /// so the drawer can be styled to taste.
+///
+/// Pass it to `DrawerRail.theme`, or register it once in
+/// [ThemeData.extensions] so every drawer picks it up and light/dark theme
+/// switches animate it along with the rest of the app.
 @immutable
-class DrawerRailTheme {
+class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// Creates a drawer theme. All parameters are optional.
   const DrawerRailTheme({
     this.expandedWidth = 300,
@@ -426,6 +432,7 @@ class DrawerRailTheme {
   /// Passing `null` for a field keeps the current value; it never resets one
   /// back to "derive from the [ColorScheme]" — construct a new
   /// [DrawerRailTheme] for that.
+  @override
   DrawerRailTheme copyWith({
     double? expandedWidth,
     double? railWidth,
@@ -554,6 +561,112 @@ class DrawerRailTheme {
       searchIcon: searchIcon ?? this.searchIcon,
       clearSearchIcon: clearSearchIcon ?? this.clearSearchIcon,
       groupTrailingIcon: groupTrailingIcon ?? this.groupTrailingIcon,
+    );
+  }
+
+  /// Blends this theme towards [other], which is how [MaterialApp]'s theme
+  /// animation carries the drawer along when the app switches themes.
+  ///
+  /// Enums, durations, curves, icons, cursors and bools switch halfway. A
+  /// `null` color, text style, shadow or [footerMaxHeight] means "use the
+  /// default", which has no value to blend towards, so those blend only when
+  /// both themes set one and switch halfway otherwise.
+  @override
+  DrawerRailTheme lerp(
+    covariant ThemeExtension<DrawerRailTheme>? other,
+    double t,
+  ) {
+    if (other is! DrawerRailTheme) return this;
+    final near = t < 0.5 ? this : other;
+    T? lerpIfSet<T>(T? a, T? b, T? Function(T, T, double) lerp) =>
+        a == null || b == null ? (t < 0.5 ? a : b) : lerp(a, b, t);
+
+    return DrawerRailTheme(
+      expandedWidth: lerpDouble(expandedWidth, other.expandedWidth, t)!,
+      railWidth: lerpDouble(railWidth, other.railWidth, t)!,
+      borderRadius: lerpDouble(borderRadius, other.borderRadius, t)!,
+      itemBorderRadius:
+          lerpDouble(itemBorderRadius, other.itemBorderRadius, t)!,
+      position: near.position,
+      animationDuration: near.animationDuration,
+      animationCurve: near.animationCurve,
+      groupAnimationDuration: near.groupAnimationDuration,
+      groupAnimationCurve: near.groupAnimationCurve,
+      hoverAnimationDuration: near.hoverAnimationDuration,
+      hoverAnimationCurve: near.hoverAnimationCurve,
+      iconSize: lerpDouble(iconSize, other.iconSize, t)!,
+      railIconSize: lerpDouble(railIconSize, other.railIconSize, t)!,
+      railItemHeight: lerpDouble(railItemHeight, other.railItemHeight, t)!,
+      pressedScale: lerpDouble(pressedScale, other.pressedScale, t)!,
+      pressAnimationDuration: near.pressAnimationDuration,
+      sectionUppercase: near.sectionUppercase,
+      contentPadding:
+          EdgeInsetsGeometry.lerp(contentPadding, other.contentPadding, t)!,
+      itemPadding: EdgeInsetsGeometry.lerp(itemPadding, other.itemPadding, t)!,
+      groupChildIndent:
+          lerpDouble(groupChildIndent, other.groupChildIndent, t)!,
+      headerPadding:
+          EdgeInsetsGeometry.lerp(headerPadding, other.headerPadding, t)!,
+      railHeaderPadding: EdgeInsetsGeometry.lerp(
+        railHeaderPadding,
+        other.railHeaderPadding,
+        t,
+      )!,
+      searchPadding:
+          EdgeInsetsGeometry.lerp(searchPadding, other.searchPadding, t)!,
+      footerMaxHeight:
+          lerpIfSet(footerMaxHeight, other.footerMaxHeight, lerpDouble),
+      backgroundColor:
+          lerpIfSet(backgroundColor, other.backgroundColor, Color.lerp),
+      selectedColor: lerpIfSet(selectedColor, other.selectedColor, Color.lerp),
+      onSelectedColor:
+          lerpIfSet(onSelectedColor, other.onSelectedColor, Color.lerp),
+      iconColor: lerpIfSet(iconColor, other.iconColor, Color.lerp),
+      labelColor: lerpIfSet(labelColor, other.labelColor, Color.lerp),
+      sectionColor: lerpIfSet(sectionColor, other.sectionColor, Color.lerp),
+      badgeTextColor:
+          lerpIfSet(badgeTextColor, other.badgeTextColor, Color.lerp),
+      badgeCountColor:
+          lerpIfSet(badgeCountColor, other.badgeCountColor, Color.lerp),
+      menuBackgroundColor:
+          lerpIfSet(menuBackgroundColor, other.menuBackgroundColor, Color.lerp),
+      searchFillColor:
+          lerpIfSet(searchFillColor, other.searchFillColor, Color.lerp),
+      mutedColor: lerpIfSet(mutedColor, other.mutedColor, Color.lerp),
+      dividerColor: lerpIfSet(dividerColor, other.dividerColor, Color.lerp),
+      focusColor: lerpIfSet(focusColor, other.focusColor, Color.lerp),
+      hoverEffect: near.hoverEffect,
+      hoverShadowColor:
+          lerpIfSet(hoverShadowColor, other.hoverShadowColor, Color.lerp),
+      hoverHighlightColor:
+          lerpIfSet(hoverHighlightColor, other.hoverHighlightColor, Color.lerp),
+      railTrigger: near.railTrigger,
+      groupTrigger: near.groupTrigger,
+      linkTrigger: near.linkTrigger,
+      railAutoCollapse: near.railAutoCollapse,
+      hoverOpenDelay: near.hoverOpenDelay,
+      hoverCloseDelay: near.hoverCloseDelay,
+      hoverSelectDelay: near.hoverSelectDelay,
+      hoverAutoCollapseDelay: near.hoverAutoCollapseDelay,
+      clickableCursor: near.clickableCursor,
+      inertCursor: near.inertCursor,
+      shadow: lerpIfSet(shadow, other.shadow, BoxShadow.lerpList),
+      labelTextStyle:
+          lerpIfSet(labelTextStyle, other.labelTextStyle, TextStyle.lerp),
+      selectedLabelTextStyle: lerpIfSet(
+        selectedLabelTextStyle,
+        other.selectedLabelTextStyle,
+        TextStyle.lerp,
+      ),
+      sectionTextStyle:
+          lerpIfSet(sectionTextStyle, other.sectionTextStyle, TextStyle.lerp),
+      badgeTextStyle:
+          lerpIfSet(badgeTextStyle, other.badgeTextStyle, TextStyle.lerp),
+      collapseIcon: near.collapseIcon,
+      expandIcon: near.expandIcon,
+      searchIcon: near.searchIcon,
+      clearSearchIcon: near.clearSearchIcon,
+      groupTrailingIcon: near.groupTrailingIcon,
     );
   }
 

@@ -5,6 +5,7 @@ import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import 'animated_press_card.dart';
 import 'drawer_model.dart';
@@ -62,7 +63,7 @@ class DrawerRail extends StatefulWidget {
     super.key,
     required this.controller,
     required this.entries,
-    this.theme = const DrawerRailTheme(),
+    this.theme,
     this.labels = const DrawerRailLabels(),
     this.showSearch = true,
     this.showCollapseButton = true,
@@ -80,9 +81,11 @@ class DrawerRail extends StatefulWidget {
   /// The declarative content: sections, links and expandable groups, in order.
   final List<DrawerEntry> entries;
 
-  /// Visual configuration. Defaults to a theme derived from the ambient
-  /// [ColorScheme].
-  final DrawerRailTheme theme;
+  /// Visual configuration. When `null`, the drawer uses the [DrawerRailTheme]
+  /// registered in [ThemeData.extensions]
+  /// (`Theme.of(context).extension<DrawerRailTheme>()`), and failing that the
+  /// defaults, derived from the ambient [ColorScheme].
+  final DrawerRailTheme? theme;
 
   /// User-facing strings (search hint, tooltips, empty state). English by
   /// default.
@@ -271,6 +274,33 @@ class _DrawerRailState extends State<DrawerRail> {
     });
     _hoverOpenedGroupIds.removeWhere((id) => !ids.contains(id));
     _hoverOpenedMenuIds.removeWhere((id) => !ids.contains(id));
+  }
+
+  /// Fails loudly in debug builds when two entries share an id.
+  ///
+  /// Nothing else would: two links with one id both show as selected, and two
+  /// groups with one id share an expanded flag and a [MenuController], which
+  /// drives only the flyout that attached to it last.
+  void _debugCheckUniqueIds() {
+    assert(() {
+      final seen = <String>{};
+      for (final e in widget.entries) {
+        final ids = switch (e) {
+          DrawerSection() => const <String>[],
+          DrawerLink(:final id) => [id],
+          DrawerGroup(:final id, :final children) => [
+              id,
+              for (final c in children) c.id,
+            ],
+        };
+        for (final id in ids) {
+          if (!seen.add(id)) {
+            throw FlutterError('DrawerRail: two entries share the id "$id".');
+          }
+        }
+      }
+      return true;
+    }());
   }
 
   @override
@@ -535,12 +565,17 @@ class _DrawerRailState extends State<DrawerRail> {
   }
 
   /// Diacritic-insensitive `contains`, so "acao" matches "Ação".
+  ///
+  /// On the trimmed query: a phone keyboard's suggestion strip inserts the
+  /// word followed by a space, and "Settings " used to find nothing.
   bool _matches(String text) {
-    if (_query.isEmpty) return true;
+    final query = _query.trim();
+    if (query.isEmpty) return true;
     String norm(String s) {
       s = s.toLowerCase();
-      const from = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
-      const to = 'aaaaaeeeeiiiiooooouuuucn';
+      // One letter for one letter: ß, æ, œ would need two and are left out.
+      const from = 'áàâãäåăąçćčďéèêëěęğíìîïłľĺñńňóòôõöøőřŕśšşșťţțúùûüůűýÿźżž';
+      const to = 'aaaaaaaacccdeeeeeegiiiilllnnnooooooorrsssstttuuuuuuyyzzz';
       final b = StringBuffer();
       for (final ch in s.split('')) {
         final i = from.indexOf(ch);
@@ -549,15 +584,41 @@ class _DrawerRailState extends State<DrawerRail> {
       return b.toString();
     }
 
-    return norm(text).contains(norm(_query));
+    return norm(text).contains(norm(query));
+  }
+
+  /// The links a search offers, flattened: sections and group headers are
+  /// dropped.
+  List<DrawerLink> _searchResults() {
+    final matches = <DrawerLink>[];
+    for (final e in widget.entries) {
+      if (e is DrawerLink && _matches(e.label)) {
+        matches.add(e);
+      } else if (e is DrawerGroup) {
+        // A group that matches by its own name offers all of its children:
+        // searching "Reports" used to come back empty unless a child happened
+        // to carry the word too.
+        matches.addAll(
+          _matches(e.label)
+              ? e.children
+              : e.children.where((c) => _matches(c.label)),
+        );
+      }
+    }
+    return matches;
   }
 
   @override
   Widget build(BuildContext context) {
+    // Here rather than in didUpdateWidget, whose throw leaves a broken tree.
+    _debugCheckUniqueIds();
     final scheme = Theme.of(context).colorScheme;
     // Honour the platform's "reduce motion" setting: durations collapse to
     // zero, so the drawer snaps rather than slides.
-    final theme = widget.theme.resolve(
+    final theme = (widget.theme ??
+            Theme.of(context).extension<DrawerRailTheme>() ??
+            const DrawerRailTheme())
+        .resolve(
       scheme,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
@@ -733,24 +794,45 @@ class _DrawerRailState extends State<DrawerRail> {
         );
     return Padding(
       padding: theme.searchPadding,
-      child: TextField(
-        controller: _searchController,
-        focusNode: _searchFocus,
-        onChanged: (v) => setState(() => _query = v),
-        textInputAction: TextInputAction.search,
-        // Typed text follows the labels rather than the ambient text theme,
-        // which on a dark drawer in a light app came out dark on dark.
-        style: TextStyle(color: theme.labelColor),
-        decoration: base.copyWith(
-          hintText: base.hintText ?? widget.labels.searchHint,
-          hintStyle: base.hintStyle ?? TextStyle(color: theme.mutedColor),
-          suffixIcon: _query.isEmpty
-              ? base.suffixIcon
-              : IconButton(
-                  color: theme.mutedColor,
-                  icon: Icon(theme.clearSearchIcon, size: 18),
-                  onPressed: _clearSearch,
-                ),
+      // Escape clears, then leaves: a keyboard user had no other way out of a
+      // search the rail's button opened.
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_query.isNotEmpty) {
+              _clearSearch();
+            } else {
+              _endSearchPeek();
+              _searchFocus.unfocus();
+            }
+          },
+        },
+        child: TextField(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) {
+            // With nothing typed every link matches; Enter is not a search.
+            if (_query.trim().isEmpty) return;
+            final first = _searchResults().where((l) => l.enabled).firstOrNull;
+            if (first != null) _openLink(first);
+          },
+          // Typed text follows the labels rather than the ambient text theme,
+          // which on a dark drawer in a light app came out dark on dark.
+          style: TextStyle(color: theme.labelColor),
+          decoration: base.copyWith(
+            hintText: base.hintText ?? widget.labels.searchHint,
+            hintStyle: base.hintStyle ?? TextStyle(color: theme.mutedColor),
+            suffixIcon: _query.isEmpty
+                ? base.suffixIcon
+                : IconButton(
+                    color: theme.mutedColor,
+                    tooltip: widget.labels.clearSearchTooltip,
+                    icon: Icon(theme.clearSearchIcon, size: 18),
+                    onPressed: _clearSearch,
+                  ),
+          ),
         ),
       ),
     );
@@ -762,22 +844,8 @@ class _DrawerRailState extends State<DrawerRail> {
     final selected = _controller.selectedId;
 
     // Search mode: flatten to matching links (sections/group headers dropped).
-    if (_query.isNotEmpty && !collapsed) {
-      final matches = <DrawerLink>[];
-      for (final e in widget.entries) {
-        if (e is DrawerLink && _matches(e.label)) {
-          matches.add(e);
-        } else if (e is DrawerGroup) {
-          // A group that matches by its own name offers all of its children:
-          // searching "Reports" used to come back empty unless a child happened
-          // to carry the word too.
-          matches.addAll(
-            _matches(e.label)
-                ? e.children
-                : e.children.where((c) => _matches(c.label)),
-          );
-        }
-      }
+    if (_query.trim().isNotEmpty && !collapsed) {
+      final matches = _searchResults();
       if (matches.isEmpty) {
         return Center(
           child: Padding(
@@ -846,8 +914,8 @@ class _DrawerRailState extends State<DrawerRail> {
     // Icon and label are tinted separately: the icon used to take labelColor
     // too, so iconColor reached group headers and the rail but never a link in
     // the panel.
-    final Color iconFg;
-    final Color fg;
+    Color iconFg;
+    Color fg;
     if (isSelected) {
       iconFg = fg = theme.onSelectedColor;
     } else if (link.danger) {
@@ -856,55 +924,69 @@ class _DrawerRailState extends State<DrawerRail> {
       iconFg = theme.iconColor;
       fg = theme.labelColor;
     }
+    // Material's disabled look: the same colors at 38 % alpha.
+    if (!link.enabled) {
+      iconFg = iconFg.withValues(alpha: 0.38);
+      fg = fg.withValues(alpha: 0.38);
+    }
     final baseStyle =
         isSelected ? theme.selectedLabelTextStyle : theme.labelTextStyle;
     return Padding(
-      padding: EdgeInsets.only(
+      padding: EdgeInsetsDirectional.only(
         bottom: 2,
-        left: indent ? theme.groupChildIndent : 0,
+        start: indent ? theme.groupChildIndent : 0,
       ),
-      child: MouseRegion(
-        onEnter: (_) => _onLinkHover(true, link, theme),
-        onExit: (_) => _onLinkHover(false, link, theme),
-        child: AnimatedPressCard(
-          onTap: () => _openLink(link),
-          pressedScale: theme.pressedScale,
-          pressAnimationDuration: theme.pressAnimationDuration,
-          hoverEffect: theme.hoverEffect,
-          hoverShadowColor: theme.hoverShadowColor,
-          hoverHighlightColor: theme.hoverHighlightColor,
-          hoverAnimationDuration: theme.hoverAnimationDuration,
-          hoverAnimationCurve: theme.hoverAnimationCurve,
-          clickableCursor: theme.clickableCursor,
-          inertCursor: theme.inertCursor,
-          focusColor: theme.focusColor,
-          surfaceColor: theme.backgroundColor,
-          baseColor: isSelected ? theme.selectedColor : Colors.transparent,
-          borderRadius:
-              BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
-          child: Container(
-            padding: theme.itemPadding,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(theme.itemBorderRadius),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isSelected ? link.selectedIcon ?? link.icon : link.icon,
-                  size: theme.iconSize,
-                  color: iconFg,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    link.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: baseStyle.copyWith(color: fg),
+      // One node per link, so a screen reader reads the label, the badge and
+      // the state together, as a button that says whether it is current.
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        enabled: link.enabled,
+        child: MouseRegion(
+          onEnter: (_) => _onLinkHover(true, link, theme),
+          onExit: (_) => _onLinkHover(false, link, theme),
+          child: AnimatedPressCard(
+            onTap: link.enabled ? () => _openLink(link) : null,
+            pressedScale: theme.pressedScale,
+            pressAnimationDuration: theme.pressAnimationDuration,
+            hoverEffect: theme.hoverEffect,
+            hoverShadowColor: theme.hoverShadowColor,
+            hoverHighlightColor: theme.hoverHighlightColor,
+            hoverAnimationDuration: theme.hoverAnimationDuration,
+            hoverAnimationCurve: theme.hoverAnimationCurve,
+            clickableCursor: theme.clickableCursor,
+            inertCursor: theme.inertCursor,
+            focusColor: theme.focusColor,
+            surfaceColor: theme.backgroundColor,
+            baseColor: isSelected ? theme.selectedColor : Colors.transparent,
+            borderRadius:
+                BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
+            child: Container(
+              padding: theme.itemPadding,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(theme.itemBorderRadius),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    isSelected ? link.selectedIcon ?? link.icon : link.icon,
+                    size: theme.iconSize,
+                    color: iconFg,
                   ),
-                ),
-                if (link.badge != null) _badge(link.badge!, isSelected, theme),
-              ],
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      link.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: baseStyle.copyWith(color: fg),
+                    ),
+                  ),
+                  if (link.badge != null)
+                    _badge(link.badge!, isSelected, theme),
+                ],
+              ),
             ),
           ),
         ),
@@ -927,55 +1009,61 @@ class _DrawerRailState extends State<DrawerRail> {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: AnimatedPressCard(
-              onTap: () => _toggleGroup(group),
-              pressedScale: theme.pressedScale,
-              pressAnimationDuration: theme.pressAnimationDuration,
-              hoverEffect: theme.hoverEffect,
-              hoverShadowColor: theme.hoverShadowColor,
-              hoverHighlightColor: theme.hoverHighlightColor,
-              hoverAnimationDuration: theme.hoverAnimationDuration,
-              hoverAnimationCurve: theme.hoverAnimationCurve,
-              clickableCursor: theme.clickableCursor,
-              inertCursor: theme.inertCursor,
-              focusColor: theme.focusColor,
-              surfaceColor: theme.backgroundColor,
-              baseColor: Colors.transparent,
-              borderRadius:
-                  BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
-              child: Container(
-                padding: theme.itemPadding,
-                child: Row(
-                  children: [
-                    Icon(
-                      group.contains(selected)
-                          ? group.selectedIcon ?? group.icon
-                          : group.icon,
-                      size: theme.iconSize,
-                      color: theme.iconColor,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        group.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.labelTextStyle.copyWith(
-                          color: theme.labelColor,
+            child: Semantics(
+              container: true,
+              button: true,
+              expanded: open,
+              child: AnimatedPressCard(
+                onTap: () => _toggleGroup(group),
+                pressedScale: theme.pressedScale,
+                pressAnimationDuration: theme.pressAnimationDuration,
+                hoverEffect: theme.hoverEffect,
+                hoverShadowColor: theme.hoverShadowColor,
+                hoverHighlightColor: theme.hoverHighlightColor,
+                hoverAnimationDuration: theme.hoverAnimationDuration,
+                hoverAnimationCurve: theme.hoverAnimationCurve,
+                clickableCursor: theme.clickableCursor,
+                inertCursor: theme.inertCursor,
+                focusColor: theme.focusColor,
+                surfaceColor: theme.backgroundColor,
+                baseColor: Colors.transparent,
+                borderRadius:
+                    BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
+                child: Container(
+                  padding: theme.itemPadding,
+                  child: Row(
+                    children: [
+                      Icon(
+                        group.contains(selected)
+                            ? group.selectedIcon ?? group.icon
+                            : group.icon,
+                        size: theme.iconSize,
+                        color: theme.iconColor,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          group.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.labelTextStyle.copyWith(
+                            color: theme.labelColor,
+                          ),
                         ),
                       ),
-                    ),
-                    if (group.badge != null) _badge(group.badge!, false, theme),
-                    AnimatedRotation(
-                      turns: open ? 0.5 : 0,
-                      duration: theme.groupAnimationDuration,
-                      curve: theme.groupAnimationCurve,
-                      child: Icon(
-                        theme.groupTrailingIcon,
-                        color: theme.mutedColor,
+                      if (group.badge != null)
+                        _badge(group.badge!, false, theme),
+                      AnimatedRotation(
+                        turns: open ? 0.5 : 0,
+                        duration: theme.groupAnimationDuration,
+                        curve: theme.groupAnimationCurve,
+                        child: Icon(
+                          theme.groupTrailingIcon,
+                          color: theme.mutedColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1049,7 +1137,7 @@ class _DrawerRailState extends State<DrawerRail> {
         danger: link.danger,
         badge: link.badge,
         theme: theme,
-        onTap: () => _openLink(link),
+        onTap: link.enabled ? () => _openLink(link) : null,
       ),
     );
   }
@@ -1111,28 +1199,34 @@ class _DrawerRailState extends State<DrawerRail> {
       builder: (context, controller, _) => MouseRegion(
         onEnter: (_) => _onMenuHover(true, group, controller, theme),
         onExit: (_) => _onMenuHover(false, group, controller, theme),
-        child: _RailButton(
-          icon: group.contains(selected)
-              ? group.selectedIcon ?? group.icon
-              : group.icon,
-          tooltip: group.label,
-          selected: group.contains(selected),
-          theme: theme,
-          badge: group.badge,
-          onTap: () {
-            _menuTimers.remove(group.id)?.cancel();
-            if (!controller.isOpen) {
-              _openMenu(
-                group.id,
-                controller,
-                hasItems: group.children.isNotEmpty,
-              );
-            } else if (!_hoverOpenedMenuIds.remove(group.id)) {
-              controller.close();
-            }
-            // Otherwise hover opened it and the click pins it, exactly as
-            // _toggleGroup does for an inline group.
-          },
+        // Back to the app's direction, like the items below: the badge dot
+        // follows it, and must sit where it does on the rail's links.
+        child: Directionality(
+          textDirection: appDirection,
+          child: _RailButton(
+            icon: group.contains(selected)
+                ? group.selectedIcon ?? group.icon
+                : group.icon,
+            tooltip: group.label,
+            selected: group.contains(selected),
+            expanded: controller.isOpen,
+            theme: theme,
+            badge: group.badge,
+            onTap: () {
+              _menuTimers.remove(group.id)?.cancel();
+              if (!controller.isOpen) {
+                _openMenu(
+                  group.id,
+                  controller,
+                  hasItems: group.children.isNotEmpty,
+                );
+              } else if (!_hoverOpenedMenuIds.remove(group.id)) {
+                controller.close();
+              }
+              // Otherwise hover opened it and the click pins it, exactly as
+              // _toggleGroup does for an inline group.
+            },
+          ),
         ),
       ),
     );
@@ -1154,8 +1248,8 @@ class _DrawerRailState extends State<DrawerRail> {
     bool isSelected,
     ResolvedDrawerRailTheme theme,
   ) {
-    final Color iconFg;
-    final Color fg;
+    Color iconFg;
+    Color fg;
     if (isSelected) {
       iconFg = fg = theme.onSelectedColor;
     } else if (link.danger) {
@@ -1164,11 +1258,19 @@ class _DrawerRailState extends State<DrawerRail> {
       iconFg = theme.iconColor;
       fg = theme.labelColor;
     }
+    // The explicit colors below override Material's disabled ones, so they
+    // carry the disabled look themselves, as in the panel.
+    if (!link.enabled) {
+      iconFg = iconFg.withValues(alpha: 0.38);
+      fg = fg.withValues(alpha: 0.38);
+    }
     final style =
         isSelected ? theme.selectedLabelTextStyle : theme.labelTextStyle;
     return MenuItemButton(
       style: ButtonStyle(
-        mouseCursor: WidgetStatePropertyAll(theme.clickableCursor),
+        mouseCursor: WidgetStatePropertyAll(
+          link.enabled ? theme.clickableCursor : theme.inertCursor,
+        ),
         backgroundColor:
             isSelected ? WidgetStatePropertyAll(theme.selectedColor) : null,
         foregroundColor: WidgetStatePropertyAll(fg),
@@ -1182,8 +1284,11 @@ class _DrawerRailState extends State<DrawerRail> {
       trailingIcon: link.badge?.label == null
           ? null
           : _badge(link.badge!, isSelected, theme),
-      onPressed: () => _openLink(link),
-      child: Text(link.label, style: style.copyWith(color: fg)),
+      onPressed: link.enabled ? () => _openLink(link) : null,
+      child: Semantics(
+        selected: isSelected,
+        child: Text(link.label, style: style.copyWith(color: fg)),
+      ),
     );
   }
 
@@ -1202,7 +1307,7 @@ class _DrawerRailState extends State<DrawerRail> {
       fg = onPill ? theme.selectedColor : theme.onBadgeTextColor;
     }
     return Container(
-      margin: const EdgeInsets.only(left: 8),
+      margin: const EdgeInsetsDirectional.only(start: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
@@ -1213,6 +1318,8 @@ class _DrawerRailState extends State<DrawerRail> {
   }
 
   void _openLink(DrawerLink link) {
+    // Every way in — tap, hover dwell, search — ends up here.
+    if (!link.enabled) return;
     // A click beats a hover dwell still counting down on some other item.
     _linkTimer?.cancel();
     // A result chosen from a search the rail button opened ends that search.
@@ -1239,15 +1346,21 @@ class _RailButton extends StatefulWidget {
     required this.onTap,
     this.danger = false,
     this.badge,
+    this.expanded,
   });
 
   final IconData icon;
   final String tooltip;
   final bool selected;
   final ResolvedDrawerRailTheme theme;
-  final VoidCallback onTap;
+
+  /// `null` for a disabled link, which is then drawn muted.
+  final VoidCallback? onTap;
   final bool danger;
   final DrawerBadge? badge;
+
+  /// Whether a group's flyout is open; `null` for a link.
+  final bool? expanded;
 
   @override
   State<_RailButton> createState() => _RailButtonState();
@@ -1286,67 +1399,81 @@ class _RailButtonState extends State<_RailButton> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final badge = widget.badge;
-    final fg = widget.selected
+    var fg = widget.selected
         ? theme.onSelectedColor
         : (widget.danger ? theme.errorColor : theme.iconColor);
+    if (widget.onTap == null) fg = fg.withValues(alpha: 0.38);
     final showDot = badge?.label != null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 3,
-        horizontal: _railButtonInset,
-      ),
-      child: Tooltip(
-        key: _tooltip,
-        message: widget.tooltip,
-        // Reports focus landing on the button inside without being a focus
-        // stop of its own.
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onFocusChange: _onFocusChange,
-          child: AnimatedPressCard(
-            onTap: widget.onTap,
-            pressedScale: theme.pressedScale,
-            pressAnimationDuration: theme.pressAnimationDuration,
-            hoverEffect: theme.hoverEffect,
-            hoverShadowColor: theme.hoverShadowColor,
-            hoverHighlightColor: theme.hoverHighlightColor,
-            hoverAnimationDuration: theme.hoverAnimationDuration,
-            hoverAnimationCurve: theme.hoverAnimationCurve,
-            clickableCursor: theme.clickableCursor,
-            inertCursor: theme.inertCursor,
-            focusColor: theme.focusColor,
-            surfaceColor: theme.backgroundColor,
-            baseColor:
-                widget.selected ? theme.selectedColor : Colors.transparent,
-            borderRadius:
-                BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
-            child: SizedBox(
-              height: theme.railItemHeight,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(widget.icon, size: theme.railIconSize, color: fg),
-                  if (showDot)
-                    Positioned(
-                      top: 8,
-                      right: 14,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: badge!.isCount
-                              ? theme.badgeCountColor
-                              : theme.selectedColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: theme.backgroundColor,
-                            width: 1.5,
+    // Around the Tooltip, so its message becomes this node's label; and the
+    // padding, which the rail's tap-target size has always been measured with.
+    return Semantics(
+      container: true,
+      button: true,
+      selected: widget.selected,
+      expanded: widget.expanded,
+      enabled: widget.onTap != null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: 3,
+          horizontal: _railButtonInset,
+        ),
+        child: Tooltip(
+          key: _tooltip,
+          message: widget.tooltip,
+          // Reports focus landing on the button inside without being a focus
+          // stop of its own.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: _onFocusChange,
+            child: AnimatedPressCard(
+              onTap: widget.onTap,
+              pressedScale: theme.pressedScale,
+              pressAnimationDuration: theme.pressAnimationDuration,
+              hoverEffect: theme.hoverEffect,
+              hoverShadowColor: theme.hoverShadowColor,
+              hoverHighlightColor: theme.hoverHighlightColor,
+              hoverAnimationDuration: theme.hoverAnimationDuration,
+              hoverAnimationCurve: theme.hoverAnimationCurve,
+              clickableCursor: theme.clickableCursor,
+              inertCursor: theme.inertCursor,
+              focusColor: theme.focusColor,
+              surfaceColor: theme.backgroundColor,
+              baseColor:
+                  widget.selected ? theme.selectedColor : Colors.transparent,
+              borderRadius:
+                  BorderRadius.all(Radius.circular(theme.itemBorderRadius)),
+              child: SizedBox(
+                height: theme.railItemHeight,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(widget.icon, size: theme.railIconSize, color: fg),
+                    if (showDot)
+                      PositionedDirectional(
+                        top: 8,
+                        end: 14,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            // On the selected pill, which is selectedColor too,
+                            // a text badge's dot used to vanish.
+                            color: badge!.isCount
+                                ? theme.badgeCountColor
+                                : (widget.selected
+                                    ? theme.onSelectedColor
+                                    : theme.selectedColor),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.backgroundColor,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

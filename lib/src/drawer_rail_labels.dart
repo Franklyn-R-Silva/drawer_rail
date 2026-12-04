@@ -1,4 +1,7 @@
-import 'package:flutter/foundation.dart';
+// Flutter 3.50 moved this to package:material_ui; kept while the package
+// supports older Flutter versions.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
 /// User-facing strings used by [DrawerRail].
 ///
@@ -26,7 +29,33 @@ class DrawerRailLabels {
     this.expandTooltip = 'Expand',
     this.collapseTooltip = 'Collapse',
     this.searchTooltip = 'Search',
+    this.clearSearchTooltip = 'Clear search',
   });
+
+  /// Labels taken from [MaterialLocalizations], so an app that already uses
+  /// `flutter_localizations` gets the search, clear and expand/collapse strings in
+  /// its own language. Material has no string for [noResults]; pass yours.
+  ///
+  /// ```dart
+  /// labels: DrawerRailLabels.fromMaterial(
+  ///   MaterialLocalizations.of(context),
+  ///   noResults: AppLocalizations.of(context).noResults,
+  /// ),
+  /// ```
+  factory DrawerRailLabels.fromMaterial(
+    MaterialLocalizations l, {
+    String noResults = 'No results found',
+  }) =>
+      DrawerRailLabels(
+        searchHint: l.searchFieldLabel,
+        searchTooltip: l.searchFieldLabel,
+        // Material names the pair from the icon's side: a collapsed icon's
+        // hint is "Expand".
+        expandTooltip: l.collapsedIconTapHint,
+        collapseTooltip: l.expandedIconTapHint,
+        clearSearchTooltip: l.clearButtonTooltip,
+        noResults: noResults,
+      );
 
   /// Placeholder shown in the search field.
   final String searchHint;
@@ -43,6 +72,10 @@ class DrawerRailLabels {
   /// Tooltip for the search icon shown on the collapsed rail.
   final String searchTooltip;
 
+  /// Tooltip and screen-reader label for the button that clears the search
+  /// field.
+  final String clearSearchTooltip;
+
   /// Returns a copy of these labels with the given strings replaced.
   DrawerRailLabels copyWith({
     String? searchHint,
@@ -50,6 +83,7 @@ class DrawerRailLabels {
     String? expandTooltip,
     String? collapseTooltip,
     String? searchTooltip,
+    String? clearSearchTooltip,
   }) {
     return DrawerRailLabels(
       searchHint: searchHint ?? this.searchHint,
@@ -57,6 +91,7 @@ class DrawerRailLabels {
       expandTooltip: expandTooltip ?? this.expandTooltip,
       collapseTooltip: collapseTooltip ?? this.collapseTooltip,
       searchTooltip: searchTooltip ?? this.searchTooltip,
+      clearSearchTooltip: clearSearchTooltip ?? this.clearSearchTooltip,
     );
   }
 
@@ -68,7 +103,8 @@ class DrawerRailLabels {
           other.noResults == noResults &&
           other.expandTooltip == expandTooltip &&
           other.collapseTooltip == collapseTooltip &&
-          other.searchTooltip == searchTooltip;
+          other.searchTooltip == searchTooltip &&
+          other.clearSearchTooltip == clearSearchTooltip;
 
   @override
   int get hashCode => Object.hash(
@@ -77,5 +113,6 @@ class DrawerRailLabels {
         expandTooltip,
         collapseTooltip,
         searchTooltip,
+        clearSearchTooltip,
       );
 }
