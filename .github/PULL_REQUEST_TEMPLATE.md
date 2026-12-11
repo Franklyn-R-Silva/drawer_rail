@@ -9,7 +9,8 @@
 <!-- What changes, and the problem it solves. For a visual change, a
      before/after screenshot or GIF says it best. -->
 
-Closes #
+<!-- If an issue covers this, link it: "Closes #123". A small fix doesn't
+     need an issue; the description above is enough. -->
 
 ## How I checked it
 
