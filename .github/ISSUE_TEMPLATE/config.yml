@@ -1,4 +1,4 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: 💬 Ask a question
     url: https://github.com/Franklyn-R-Silva/drawer_rail/discussions/categories/q-a
@@ -6,3 +6,9 @@ contact_links:
   - name: 🙌 Show how you use it
     url: https://github.com/Franklyn-R-Silva/drawer_rail/discussions/categories/show-and-tell
     about: A screenshot of your drawer, your theme or your setup. It helps the next person.
+  - name: 📚 Documentation
+    url: https://pub.dev/documentation/drawer_rail/latest/
+    about: The README and the API reference.
+  - name: 🔒 Report a security problem
+    url: https://github.com/Franklyn-R-Silva/drawer_rail/security/advisories/new
+    about: Privately, as SECURITY.md describes. Never in a public issue.

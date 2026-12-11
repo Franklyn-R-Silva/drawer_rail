@@ -6,15 +6,18 @@ two-line issue with a screenshot is enough to start.
 
 - **Something broke, or you want a feature?**
   [Open an issue](https://github.com/Franklyn-R-Silva/drawer_rail/issues/new/choose).
-  Only "what happened" is required.
+  Only "what happened" and one checkbox are required.
 - **A question, or not sure it is a bug?** Ask in
   [Discussions](https://github.com/Franklyn-R-Silva/drawer_rail/discussions/categories/q-a).
 - **Want to write code or docs?** Pick an issue labelled
   [`good first issue`](https://github.com/Franklyn-R-Silva/drawer_rail/labels/good%20first%20issue)
   or [`help wanted`](https://github.com/Franklyn-R-Silva/drawer_rail/labels/help%20wanted),
   and leave a comment saying you are on it so nobody duplicates the work. An
-  idea of your own is welcome too; for a large change, open an issue first so
-  we can agree on the shape before you spend the time.
+  idea of your own is welcome too.
+- **A small fix you'll make yourself?** No issue needed: open the pull request
+  directly and describe the problem in it.
+- **A new feature or a change to the public API?** Open an issue first, so we
+  can agree on the approach before you spend the time.
 
 Please be kind ([Code of Conduct](CODE_OF_CONDUCT.md)), and report security
 problems [privately](SECURITY.md), not in an issue.
@@ -180,14 +183,6 @@ Dependabot opens PRs monthly for the GitHub Actions and for the pub dev
 dependencies (package and example), each ecosystem grouped. Updates wait seven
 days after a release, so a hijacked one is usually pulled before it reaches a
 PR. They go through the same checks as anything else.
-
-## How I use AI
-
-- I use Claude Code to draft code, tests and docs.
-- I read and review every diff myself and run the tests before merging. Each PR
-  says where I checked it by hand, or that I didn't.
-- Commits made with AI help keep their `Co-Authored-By: Claude` trailer, so it
-  stays visible in the history.
 
 ## License
 
