@@ -18,10 +18,13 @@ pubspec.lock
 .DS_Store
 
 # Media — the README uses absolute raw GitHub URLs for these, so only the
-# image listed under `screenshots:` in pubspec.yaml ships: pub.dev reads it from
-# the archive.
+# images listed under `screenshots:` in pubspec.yaml ship: pub.dev reads them
+# from the archive.
 screenshots/*
 !screenshots/drawer_rail.png
+!screenshots/wide-rail.png
+!screenshots/wide-dark.png
+!screenshots/wide-right.png
 
 # An index of the GitHub docs for AI assistants; the package already ships the
 # README it points to.

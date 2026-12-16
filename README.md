@@ -19,17 +19,21 @@ fully custom right-side theme.
 
 <p align="center">
   <img
-    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/drawer_rail.gif"
-    alt="drawer_rail demo — collapsing rail, flyout groups, search and dark mode"
-    width="300"
-  />
-  <br /><br />
-  <img
-    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/drawer_rail.png"
-    alt="drawer_rail expanded panel on a wide screen"
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/hover.gif"
+    alt="drawer_rail in a browser: the collapsed rail peeks open under the pointer, a group unfolds on hover, a link is picked, the drawer closes again when the pointer leaves, and dark mode is switched on from the footer"
     width="720"
   />
+  <br />
+  <sub>Pointer-driven, as in the live demo: the rail peeks open, a group unfolds
+  under the pointer, and leaving closes it again. The pinned state never
+  changes.</sub>
 </p>
+
+| Expanded panel | Search | Rail and flyout |
+| :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/panel.png" alt="The expanded panel: search field, section labels, text and count badges, an open group with the selected link, and a dark-mode footer" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/search.png" alt="Searching for repo: the panel shows only the matching links, flat, without sections or group headers" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/rail-flyout.png" alt="The collapsed icon rail with the Reports group open as a flyout menu beside it" width="107" /> |
+| **Dark mode** | **Dark rail** | **Custom theme, on the right** |
+| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/panel-dark.png" alt="The expanded panel in dark mode, colored from the app ColorScheme" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/rail-dark.png" alt="The collapsed icon rail in dark mode" width="107" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/custom-right.png" alt="A fully custom theme: the drawer on the right, green accent, sentence-case sections and a flat hover highlight" width="191" /> |
 
 `DrawerRail` has two states, both driven by your app's `ColorScheme`:
 
@@ -63,6 +67,13 @@ State lives in a plain `ChangeNotifier` (`DrawerRailController`), so there is
 - 🧱 Custom header and footer slots (avatar, dark-mode toggle, sign out, …).
 - 🧪 No runtime dependencies beyond Flutter.
 
+**Contents:** [Installation](#installation) · [Quick start](#quick-start) ·
+[Entries](#entries) · [Search](#search) · [The controller](#the-controller) ·
+[Theming](#theming--fully-customizable) ·
+[Hover](#opening-and-closing-on-hover-web--desktop) · [Cursors](#cursors) ·
+[Header & footer](#header--footer) · [Localization](#localization) ·
+[FAQ](#faq)
+
 ## drawer_rail or Flutter's own widgets?
 
 Flutter ships [`NavigationRail`](https://api.flutter.dev/flutter/material/NavigationRail-class.html)
@@ -86,7 +97,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.9.0
+  drawer_rail: ^0.9.1
 ```
 
 Or let pub add it for you:
@@ -183,6 +194,14 @@ class _HomePageState extends State<HomePage> {
 | `DrawerLink`    | A tappable destination with `id`, `icon`, `label`, `onTap`.   |
 | `DrawerGroup`   | A group of links; expands inline, or opens a flyout collapsed.|
 
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/flyout.gif"
+    alt="The collapsed rail: clicking a group's icon opens its links as a flyout beside the rail; picking one selects it, and the group's rail button stays highlighted"
+    width="560"
+  />
+</p>
+
 `DrawerLink.onTap` receives the drawer's `BuildContext`, so you can navigate
 from it directly. Set `danger: true` for destructive items (e.g. sign out) to
 tint them with the error color, and `enabled: false` for one the user cannot
@@ -211,12 +230,20 @@ and focuses the field. It does not pin anything: picking a result, or tapping
 anywhere outside the drawer, puts back the rail the user chose, and
 `controller.collapsed` — the value you persist — never changes.
 
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/search.gif"
+    alt="Searching from the rail: the magnifier opens the panel with the field focused, cloud and then repo filter the links, and Enter opens the first result and puts the rail back"
+    width="560"
+  />
+</p>
+
 - **Diacritics are ignored both ways**, so `acao` finds `Ação` and `lodz`
   finds `Łódź`. Letters that stand for two (`ß`, `æ`, `œ`) are not folded.
 - **Spaces around the query are ignored**, like the one a phone keyboard adds
   after a suggestion.
-- **Enter opens the first result; Escape clears the field**, and on an empty
-  field ends a search the rail's button opened.
+- **Enter opens the first result that is not disabled; Escape clears the
+  field**, and on an empty field ends a search the rail's button opened.
 - **Group names match too.** Typing `repo` surfaces every link inside
   `Reports`, not just the children whose own label happens to carry the word.
 - Results are shown **flat** — sections and group headers drop away, because a
@@ -301,6 +328,14 @@ controller.addListener(() {
 ```
 
 ## Theming — fully customizable
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/theme.gif"
+    alt="Theming live: the app switches to dark mode and the drawer follows its ColorScheme, then a fully custom theme moves it to the right with a green accent, a group unfolds with a little overshoot, and the drawer collapses to a right-hand rail"
+    width="560"
+  />
+</p>
 
 Everything falls back to the ambient `ColorScheme`, so the drawer looks right
 with zero configuration. When you want control, **every** size, spacing, color,
@@ -445,7 +480,7 @@ change it. Defaults in parentheses.
 | `dividerColor` (ambient) | The divider above the footer and the section dividers in the rail. |
 | `focusColor` (ambient) | The overlay on an item with keyboard focus — worth setting on a dark drawer in a light app, where the default is too faint to see. |
 | `sectionColor` (`primary`) | Section header color. Ignored if `sectionTextStyle` already sets a color. |
-| `badgeTextColor` / `badgeCountColor` | Background of a `DrawerBadge.text` pill / a `DrawerBadge.count` pill. Foregrounds are derived automatically. |
+| `badgeTextColor` / `badgeCountColor` | Background of a `DrawerBadge.text` pill / a `DrawerBadge.count` pill. The text on it is the scheme's matching "on" color by default, and black or white, whichever reads, on a color of your own. |
 | `menuBackgroundColor` | Background of the flyout menu a group opens in the collapsed rail. |
 | `searchFillColor` | Fill of the built-in search field. Ignored if you pass your own `searchDecoration`. |
 | `shadow` | The drawer's own drop shadow. Defaults to a soft shadow on the outer edge; pass `[]` for a flat look. |
@@ -753,6 +788,14 @@ flutter run -d chrome   # hover behavior needs a pointer device
 
 **Does it work on phones and tablets?** Yes. Every item stays tappable in every
 mode; the hover behavior simply never fires without a pointer.
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/drawer_rail.gif"
+    alt="drawer_rail on an Android phone: tapping through the rail, a flyout, the expanded panel and a group"
+    width="240"
+  />
+</p>
 
 **Can it go in `Scaffold.drawer`?** No. It renders at a fixed width and animates
 it, so place it in a `Row` beside your content. For a modal drawer on a phone,
