@@ -238,10 +238,13 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   final Color? sectionColor;
 
   /// The background color of text badges. Defaults to
-  /// [ColorScheme.primaryContainer].
+  /// [ColorScheme.primaryContainer], with [ColorScheme.onPrimaryContainer]
+  /// text; a custom color gets black or white text, whichever reads on it.
   final Color? badgeTextColor;
 
-  /// The background color of count badges. Defaults to [ColorScheme.error].
+  /// The background color of count badges. Defaults to [ColorScheme.error],
+  /// with [ColorScheme.onError] text; a custom color gets black or white text,
+  /// whichever reads on it.
   final Color? badgeCountColor;
 
   /// The background color of collapsed group flyout menus. Defaults to
@@ -690,6 +693,13 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
     bool reduceMotion = false,
   }) {
     Duration motion(Duration d) => reduceMotion ? Duration.zero : d;
+    // The scheme's "on" colors only suit the scheme's own badge backgrounds:
+    // a custom one gets black or white, whichever reads on it.
+    Color? onColor(Color? bg) => bg == null
+        ? null
+        : ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+            ? Colors.white
+            : Colors.black;
     final resolvedSelected = selectedColor ?? scheme.primary;
     final resolvedOnSelected = onSelectedColor ?? scheme.onPrimary;
     final resolvedLabel = labelColor ?? scheme.onSurface;
@@ -732,9 +742,9 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       labelColor: resolvedLabel,
       sectionColor: resolvedSection,
       badgeTextColor: badgeTextColor ?? scheme.primaryContainer,
-      onBadgeTextColor: scheme.onPrimaryContainer,
+      onBadgeTextColor: onColor(badgeTextColor) ?? scheme.onPrimaryContainer,
       badgeCountColor: badgeCountColor ?? scheme.error,
-      onBadgeCountColor: scheme.onError,
+      onBadgeCountColor: onColor(badgeCountColor) ?? scheme.onError,
       mutedColor: mutedColor ?? scheme.onSurfaceVariant,
       dividerColor: dividerColor,
       focusColor: focusColor,

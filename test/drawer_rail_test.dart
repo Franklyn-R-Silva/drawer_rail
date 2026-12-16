@@ -338,6 +338,25 @@ void main() {
       expect(theme.railAutoCollapse, isFalse);
     });
 
+    test('a custom badge color gets a readable foreground', () {
+      const scheme = ColorScheme.light();
+      final custom = const DrawerRailTheme(
+        badgeTextColor: Color(0xFF312E81),
+        badgeCountColor: Color(0xFFFDE68A),
+      ).resolve(scheme);
+
+      expect(
+        custom.onBadgeTextColor,
+        Colors.white,
+        reason: 'onPrimaryContainer is a dark color, unreadable on dark indigo',
+      );
+      expect(custom.onBadgeCountColor, Colors.black);
+
+      final defaults = const DrawerRailTheme().resolve(scheme);
+      expect(defaults.onBadgeTextColor, scheme.onPrimaryContainer);
+      expect(defaults.onBadgeCountColor, scheme.onError);
+    });
+
     test('reduceMotion zeroes durations but keeps hover dwell delays', () {
       const theme = DrawerRailTheme();
       final resolved = theme.resolve(
@@ -482,6 +501,31 @@ void main() {
       await search('lodz');
       expect(find.text('Łódź'), findsOneWidget);
       expect(find.text('Ação'), findsNothing);
+    });
+
+    testWidgets('search ignores decomposed accents too', (tester) async {
+      // "Ação" decomposed, as text from some file systems and APIs arrives:
+      // "c" + U+0327 and "a" + U+0303.
+      const decomposed = 'Ac\u0327a\u0303o';
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: [
+              DrawerLink(
+                id: 'acao',
+                icon: Icons.circle,
+                label: decomposed,
+                onTap: (_) {},
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), 'acao');
+      await tester.pumpAndSettle();
+      expect(find.text(decomposed), findsOneWidget);
     });
 
     testWidgets('showSearch:false hides the search field and rail button',
@@ -1233,6 +1277,106 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MenuItemButton), findsNothing);
+    });
+
+    testWidgets('a flyout hover open still pending as the rail peeks open',
+        (tester) async {
+      controller.setCollapsed(true);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: groupedEntries(),
+            theme: DrawerRailTheme.hoverAdaptive(
+              groupTrigger: DrawerActivationMode.hover,
+            ),
+          ),
+        ),
+      );
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: const Offset(5, 5));
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      // Onto the group button partway through the rail's own open delay, so
+      // the peek replaces the rail before the flyout's timer runs.
+      await tester.pump(const Duration(milliseconds: 60));
+      await gesture.moveTo(tester.getCenter(find.byIcon(Icons.bar_chart)));
+      await tester.pump(const Duration(milliseconds: 70));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'opening a flyout whose button had gone threw',
+      );
+      expect(controller.railCollapsed, isFalse);
+    });
+
+    testWidgets('a click closes a flyout reopened after the rail came back',
+        (tester) async {
+      controller.setCollapsed(true);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: controller,
+            entries: groupedEntries(),
+            theme: const DrawerRailTheme(
+              groupTrigger: DrawerActivationMode.hover,
+            ),
+          ),
+        ),
+      );
+      final gesture = await hoverOver(tester, find.byIcon(Icons.bar_chart));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Sales'), findsOneWidget, reason: 'hover opened it');
+
+      // The app expands the drawer with the flyout up, tearing it down.
+      controller.setCollapsed(false);
+      await tester.pumpAndSettle();
+      await gesture.moveTo(const Offset(2000, 2000));
+      await tester.pumpAndSettle();
+      controller.setCollapsed(true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.bar_chart));
+      await tester.pumpAndSettle();
+      expect(find.text('Sales'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.bar_chart));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sales'),
+        findsNothing,
+        reason: 'a stale hover-opened mark used to swallow this click',
+      );
+    });
+
+    testWidgets('switching railTrigger off hover puts back the pinned state',
+        (tester) async {
+      Widget drawer(DrawerRailTheme theme) => _wrap(
+            DrawerRail(
+              controller: controller,
+              entries: entries(),
+              theme: theme,
+            ),
+          );
+      await tester.pumpWidget(drawer(DrawerRailTheme.hoverAdaptive()));
+      final gesture = await hoverOver(tester, find.text('Home'));
+      await gesture.moveTo(const Offset(2000, 2000));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(controller.hoverHidden, isTrue, reason: 'auto-hidden by hover');
+
+      await tester.pumpWidget(drawer(const DrawerRailTheme()));
+      await tester.pumpAndSettle();
+      expect(
+        controller.railCollapsed,
+        isFalse,
+        reason: 'nothing but hover ends an auto-hide, so it stuck for good',
+      );
+      expect(controller.collapsed, isFalse);
     });
 
     // ---- Layout -----------------------------------------------------------
@@ -2474,6 +2618,42 @@ void main() {
       expect(controller.railCollapsed, isTrue, reason: 'back to the rail');
       expect(controller.collapsed, isTrue);
       expect(opened, isEmpty);
+    });
+
+    testWidgets('turning showSearch off drops the filter with the field',
+        (tester) async {
+      Widget drawerWithSearch(bool showSearch) => _wrap(
+            DrawerRail(
+              controller: controller,
+              showSearch: showSearch,
+              entries: [
+                DrawerLink(
+                  id: 'home',
+                  icon: Icons.home,
+                  label: 'Home',
+                  onTap: (_) {},
+                ),
+                DrawerLink(
+                  id: 'settings',
+                  icon: Icons.settings,
+                  label: 'Settings',
+                  onTap: (_) {},
+                ),
+              ],
+            ),
+          );
+      await tester.pumpWidget(drawerWithSearch(true));
+      await tester.enterText(find.byType(TextField), 'sett');
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsNothing);
+
+      await tester.pumpWidget(drawerWithSearch(false));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Home'),
+        findsOneWidget,
+        reason: 'the query used to keep filtering with no field to clear it',
+      );
     });
   });
   group('DrawerRail duplicate ids', () {

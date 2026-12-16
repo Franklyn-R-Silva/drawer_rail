@@ -533,13 +533,15 @@ class _DrawerRailState extends State<DrawerRail> {
   /// whether it opened anything.
   ///
   /// A group with no children opens nothing: an empty flyout is a bare sliver
-  /// of surface that the user then has to dismiss.
+  /// of surface that the user then has to dismiss. Nor does a drawer that has
+  /// left the rail: the button went with it, and a hover open still counting
+  /// down threw opening a menu with no anchor.
   bool _openMenu(
     String groupId,
     MenuController menu, {
     required bool hasItems,
   }) {
-    if (!hasItems) return false;
+    if (!hasItems || !_controller.railCollapsed) return false;
     for (final entry in _menuControllers.entries) {
       if (entry.key == groupId) continue;
       _menuTimers.remove(entry.key)?.cancel();
@@ -578,6 +580,9 @@ class _DrawerRailState extends State<DrawerRail> {
       const to = 'aaaaaaaacccdeeeeeegiiiilllnnnooooooorrsssstttuuuuuuyyzzz';
       final b = StringBuffer();
       for (final ch in s.split('')) {
+        // A combining accent, as in decomposed text ("a" + U+0303): dropped.
+        final unit = ch.codeUnitAt(0);
+        if (unit >= 0x300 && unit <= 0x36f) continue;
         final i = from.indexOf(ch);
         b.write(i >= 0 ? to[i] : ch);
       }
@@ -622,6 +627,20 @@ class _DrawerRailState extends State<DrawerRail> {
       scheme,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
     );
+    // Only hover ends a peek or an auto-hide, so switching it off mid-way left
+    // the drawer stuck the way the pointer last left it. After the frame: the
+    // reset notifies, and an app shell listening to the controller may build.
+    if (_lastTheme?.railTrigger == DrawerActivationMode.hover &&
+        theme.railTrigger != DrawerActivationMode.hover) {
+      _peekTimer?.cancel();
+      _closeDeferred = false;
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _controller
+          ..setHoverPeek(false)
+          ..setHoverHidden(false);
+      });
+    }
     _lastTheme = theme;
 
     return AnimatedBuilder(
@@ -844,7 +863,9 @@ class _DrawerRailState extends State<DrawerRail> {
     final selected = _controller.selectedId;
 
     // Search mode: flatten to matching links (sections/group headers dropped).
-    if (_query.trim().isNotEmpty && !collapsed) {
+    // Only while the field is there: with showSearch turned off, a query left
+    // in it filtered the panel with nothing on screen to clear it.
+    if (widget.showSearch && _query.trim().isNotEmpty && !collapsed) {
       final matches = _searchResults();
       if (matches.isEmpty) {
         return Center(
@@ -1214,13 +1235,16 @@ class _DrawerRailState extends State<DrawerRail> {
             badge: group.badge,
             onTap: () {
               _menuTimers.remove(group.id)?.cancel();
+              // Removed either way: a flyout torn down with the rail never
+              // runs onClose, and a stale mark swallowed the click closing it.
+              final hoverOpened = _hoverOpenedMenuIds.remove(group.id);
               if (!controller.isOpen) {
                 _openMenu(
                   group.id,
                   controller,
                   hasItems: group.children.isNotEmpty,
                 );
-              } else if (!_hoverOpenedMenuIds.remove(group.id)) {
+              } else if (!hoverOpened) {
                 controller.close();
               }
               // Otherwise hover opened it and the click pins it, exactly as
