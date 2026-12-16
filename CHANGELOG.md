@@ -2,6 +2,36 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## 0.9.1
+
+Bug fixes only; no API changes.
+
+- **Fix: a crash when the rail peeked open under a pending flyout.** With
+  `groupTrigger: hover` (the live demo's setup), a pointer reaching a group's
+  rail button just as the rail peeked open let the flyout's timer fire on a
+  button that was gone: an assert in debug builds, a null-check error in
+  release.
+- **Fix: a click could not close a flyout reopened after a peek.** The flyout
+  torn down with the rail left a stale "opened by hover" mark, so the click
+  meant to close it was read as pinning it.
+- **Fix: turning hover off stranded the drawer.** Switching `railTrigger` from
+  hover to click while the drawer was peeking open or auto-hidden left it that
+  way; it now goes back to the pinned `collapsed` state.
+- **Fix: search missed decomposed accents.** Text that spells `ã` as `a` plus
+  a combining tilde, as some file systems and APIs hand it over, did not match
+  `acao`. Combining marks are now ignored, which also folds a Turkish `İ`.
+- **Fix: `showSearch: false` kept filtering.** A query typed before the field
+  was turned off went on filtering the panel, with nothing on screen to clear
+  it.
+- **Fix: unreadable text on a custom badge color.** `badgeTextColor` and
+  `badgeCountColor` changed only the pill; its text stayed the scheme's
+  `onPrimaryContainer` / `onError`. A color of your own now gets black or
+  white text, whichever reads on it.
+- **Docs:** screenshots and GIFs of the panel, the rail and its flyouts,
+  search, dark mode and a custom theme, recorded from the live demo; pub.dev
+  now shows four screenshots. The README also says Enter skips disabled
+  results, as it does.
+
 ## 0.9.0
 
 `DrawerRail.theme` is now nullable, so code that reads the field (rather than
