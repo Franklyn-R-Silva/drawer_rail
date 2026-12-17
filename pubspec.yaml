@@ -18,7 +18,7 @@ topics:
 # Only these stills ship (~250 KB): the GIFs would add megabytes to every
 # `pub get`, and the README already plays them on the same page.
 screenshots:
-  - description: 'The drawer_rail panel expanded on a wide screen: search field, section labels, text and count badges, an open group with the selected item, pinned footer entries and a footer.'
+  - description: 'The panel expanded on a wide screen: search, sections, badges, an open group with the selected item, footer entries and a footer.'
     path: screenshots/drawer_rail.png
   - description: 'The design v3, SAP Horizon: a flat panel, compact rows, the selected item marked by a tint and a leading bar, and a group that navigates, three levels deep.'
     path: screenshots/wide-horizon.png

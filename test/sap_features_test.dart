@@ -65,6 +65,17 @@ void main() {
       expect(c.collapsed, isFalse);
     });
 
+    test('clearSelection notifies only when something was selected', () {
+      final c = DrawerRailController(selectedId: 'Home');
+      addTearDown(c.dispose);
+      var calls = 0;
+      c.addListener(() => calls++);
+      c.clearSelection();
+      expect(c.selectedId, isNull);
+      c.clearSelection();
+      expect(calls, 1);
+    });
+
     test('a mode given to the constructor overrides collapsed', () {
       final c = DrawerRailController(mode: DrawerRailMode.collapsed);
       addTearDown(c.dispose);
@@ -300,6 +311,65 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('v2 eases a rail flyout in instead of popping it up',
+        (tester) async {
+      final c = DrawerRailController(collapsed: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            entries: _nested(),
+            theme: const DrawerRailTheme(design: DrawerRailDesign.v2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.sell));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      final surface = find.ancestor(
+        of: find.text('Leads'),
+        matching: find.byType(Opacity),
+      );
+      double fade() => tester.widget<Opacity>(surface.first).opacity;
+      expect(fade(), lessThan(1), reason: 'still fading in');
+      await tester.pumpAndSettle();
+      expect(fade(), 1);
+      await tester.tap(find.text('Leads'));
+      await tester.pumpAndSettle();
+      expect(c.selectedId, 'Leads');
+    });
+
+    testWidgets('v2 pops a new badge count in', (tester) async {
+      final c = DrawerRailController();
+      addTearDown(c.dispose);
+      Widget drawer(int count) => _wrap(
+            DrawerRail(
+              controller: c,
+              entries: [
+                DrawerLink(
+                  id: 'Inbox',
+                  icon: Icons.inbox,
+                  label: 'Inbox',
+                  badge: DrawerBadge.count(count),
+                  onTap: (_) {},
+                ),
+              ],
+              theme: const DrawerRailTheme(design: DrawerRailDesign.v2),
+            ),
+          );
+      await tester.pumpWidget(drawer(3));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(drawer(4));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.text('3'), findsOneWidget, reason: 'the old count leaves');
+      expect(find.text('4'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsNothing);
+      expect(find.text('4'), findsOneWidget);
     });
   });
 
@@ -1021,6 +1091,28 @@ void main() {
       );
     });
 
+    testWidgets('with no drawer to control, it starts at the logo',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            appBar: DrawerRailShellBar(
+              logo: FlutterLogo(key: Key('logo')),
+              actions: [Icon(Icons.help_outline, key: Key('help'))],
+            ),
+          ),
+        ),
+      );
+      expect(find.byTooltip('Collapse'), findsNothing);
+      expect(find.byTooltip('Sidebar'), findsNothing);
+      final logo = tester.getRect(find.byKey(const Key('logo')));
+      final help = tester.getRect(find.byKey(const Key('help')));
+      expect(logo.left, greaterThan(0), reason: 'a gutter before it');
+      expect(logo.left, lessThan(40));
+      // With no title or search, the actions still go to the far end.
+      expect(help.right, greaterThan(800 - 40));
+    });
+
     testWidgets('on a phone, search folds into a button', (tester) async {
       Future<void> pumpAt(double width) async {
         tester.view.physicalSize = Size(width, 800);
@@ -1141,6 +1233,35 @@ void main() {
         expect(c.collapsed, isTrue);
         expect(scrimOpacity(), 0);
         expect(tester.getTopLeft(find.byKey(const Key('body'))).dx, 76);
+      });
+
+      testWidgets('on the right, the body keeps the rail beside its end',
+          (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final c = DrawerRailController();
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(
+                controller: c,
+                entries: [_link('Home')],
+                theme: const DrawerRailTheme(
+                  position: DrawerRailPosition.right,
+                ),
+              ),
+              body: const SizedBox.expand(key: Key('body')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final body = tester.getRect(find.byKey(const Key('body')));
+        expect(body.left, 0);
+        expect(body.right, 400 - 76);
+        expect(scrimOpacity(), 1);
+        expect(tester.getRect(find.byType(DrawerRail)).right, 400);
       });
 
       testWidgets('while the panel is open over it, Tab cannot reach the page',
