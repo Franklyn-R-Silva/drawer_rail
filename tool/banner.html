@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Source of screenshots/banner.png (the README header). Re-render with:
+  google-chrome --headless=new --hide-scrollbars --window-size=1280,360 --force-device-scale-factor=2 --default-background-color=00000000 --virtual-time-budget=8000 --screenshot=screenshots/banner.png tool/banner.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Inter:wght@500;600&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1280px; height: 360px; background: transparent; overflow: hidden; }
+  .card {
+    position: absolute; inset: 6px; border-radius: 28px; overflow: hidden;
+    background:
+      radial-gradient(520px 300px at 8% 0%, rgba(167,139,250,.22), transparent 70%),
+      radial-gradient(560px 320px at 96% 100%, rgba(45,212,191,.20), transparent 70%),
+      radial-gradient(rgba(148,163,184,.10) 1.2px, transparent 1.3px) 0 0 / 22px 22px,
+      #0A0F1E;
+    box-shadow: inset 0 0 0 1px rgba(148,163,184,.16);
+  }
+  .center { position: absolute; left: 320px; width: 640px; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .pill {
+    font: 500 17px 'JetBrains Mono', monospace; color: #CBD5E1; padding: 8px 16px; border-radius: 999px;
+    background: rgba(15,23,42,.7); box-shadow: inset 0 0 0 1px rgba(148,163,184,.22); margin-bottom: 18px;
+  }
+  .pill b { color: #2DD4BF; font-weight: 700; }
+  .word { font: 800 80px/1 'JetBrains Mono', monospace; letter-spacing: -3px; color: #F8FAFC; white-space: nowrap; }
+  .word .u { color: #2DD4BF; text-shadow: 0 0 18px rgba(45,212,191,.85); }
+  .word .g { background: linear-gradient(90deg, #7DD3FC 0%, #A78BFA 55%, #F0ABFC 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { margin-top: 20px; font: 500 22px 'Inter', sans-serif; color: #94A3B8; white-space: nowrap; letter-spacing: .1px; }
+  .tag em { font-style: normal; color: #E2E8F0; }
+  .flow { position: absolute; inset: 0; }
+
+  /* the expanded panel, left */
+  .panel {
+    position: absolute; left: 44px; top: 34px; width: 232px; height: 280px; border-radius: 0 20px 20px 0;
+    background: rgba(15,23,42,.78); box-shadow: inset 0 0 0 1px rgba(148,163,184,.18), 0 18px 40px rgba(0,0,0,.35);
+  }
+  .sec { position: absolute; left: 18px; font: 700 10px 'JetBrains Mono', monospace; letter-spacing: 1.4px; color: #64748B; }
+  .row { position: absolute; left: 10px; right: 10px; height: 30px; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box; }
+  .row i { width: 14px; height: 14px; border-radius: 4px; background: rgba(226,232,240,.55); flex: none; }
+  .row s { height: 8px; border-radius: 4px; background: rgba(226,232,240,.32); }
+  .row .chev { margin-left: auto; width: 8px; height: 8px; border-right: 2px solid #64748B; border-bottom: 2px solid #64748B; transform: rotate(45deg) translate(-2px,-2px); }
+  .row.sel { background: #2DD4BF; box-shadow: 0 0 22px rgba(45,212,191,.45); }
+  .row.sel i { background: #0A0F1E; }
+  .row.sel s { background: rgba(10,15,30,.7); }
+  .row .badge { margin-left: auto; height: 14px; width: 22px; border-radius: 7px; background: #F472B6; }
+  .row.child { left: 30px; }
+  .row.child i { width: 10px; height: 10px; border-radius: 50%; background: rgba(167,139,250,.6); }
+
+  /* the collapsed rail with a flyout, right */
+  .rail {
+    position: absolute; left: 986px; top: 34px; width: 64px; height: 280px; border-radius: 0 18px 18px 0;
+    background: rgba(15,23,42,.78); box-shadow: inset 0 0 0 1px rgba(148,163,184,.18), 0 18px 40px rgba(0,0,0,.35);
+  }
+  .btn { position: absolute; left: 14px; width: 36px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+  .btn i { width: 14px; height: 14px; border-radius: 4px; background: rgba(226,232,240,.55); }
+  .btn.sel { background: #2DD4BF; box-shadow: 0 0 22px rgba(45,212,191,.45); }
+  .btn.sel i { background: #0A0F1E; }
+  .btn.open { background: rgba(167,139,250,.28); box-shadow: inset 0 0 0 1px rgba(167,139,250,.55); }
+  .btn .dot { position: absolute; top: 5px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #F472B6; }
+  .divider { position: absolute; left: 16px; width: 32px; height: 1px; background: rgba(148,163,184,.25); }
+  .flyout {
+    position: absolute; left: 1058px; top: 150px; width: 168px; border-radius: 14px; padding: 8px 0;
+    background: rgba(30,41,59,.92); box-shadow: inset 0 0 0 1px rgba(167,139,250,.35), 0 18px 40px rgba(0,0,0,.45);
+  }
+  .flyout .title { font: 700 11px 'Inter', sans-serif; color: #E2E8F0; padding: 4px 14px 6px; }
+  .flyout .item { height: 26px; display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+  .flyout .item i { width: 10px; height: 10px; border-radius: 50%; background: rgba(167,139,250,.65); }
+  .flyout .item s { height: 7px; border-radius: 4px; background: rgba(226,232,240,.32); }
+  .flyout .item.sel { background: rgba(45,212,191,.16); }
+  .flyout .item.sel s { background: #2DD4BF; }
+</style>
+</head>
+<body>
+<div class="card">
+  <svg class="flow" width="1268" height="348" viewBox="0 0 1268 348">
+    <defs>
+      <linearGradient id="fl" x1="0" x2="1"><stop offset="0" stop-color="#A78BFA" stop-opacity="0"/><stop offset="1" stop-color="#A78BFA" stop-opacity=".55"/></linearGradient>
+      <linearGradient id="fr" x1="0" x2="1"><stop offset="0" stop-color="#2DD4BF" stop-opacity=".55"/><stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path d="M282 110 C 320 120, 340 150, 372 166" stroke="url(#fl)" stroke-width="2" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <path d="M282 240 C 320 230, 340 196, 372 182" stroke="url(#fl)" stroke-width="2" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <path d="M896 166 C 922 150, 940 116, 972 104" stroke="url(#fr)" stroke-width="2" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>
+    <path d="M896 182 C 922 198, 940 232, 972 244" stroke="url(#fr)" stroke-width="2" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>
+  </svg>
+
+  <!-- the panel: sections, a selected pill, badges, an open group -->
+  <div class="panel">
+    <div class="sec" style="top:18px">MAIN</div>
+    <div class="row sel" style="top:34px"><i></i><s style="width:84px"></s></div>
+    <div class="row" style="top:68px"><i></i><s style="width:70px"></s><span class="badge"></span></div>
+    <div class="row" style="top:102px"><i></i><s style="width:96px"></s></div>
+    <div class="sec" style="top:144px">WORKSPACE</div>
+    <div class="row" style="top:160px"><i></i><s style="width:76px"></s><span class="chev"></span></div>
+    <div class="row child" style="top:194px"><i></i><s style="width:64px"></s></div>
+    <div class="row child" style="top:226px"><i></i><s style="width:88px"></s></div>
+  </div>
+
+  <div class="center">
+    <div class="pill"><b>$</b> flutter pub add drawer_rail</div>
+    <div class="word">drawer<span class="u">_</span><span class="g">rail</span></div>
+    <div class="tag">A side navigation that <em>collapses</em> from a <em>panel</em> to an <em>icon rail</em>.</div>
+  </div>
+
+  <!-- the rail: same entries as icons, a group open as a flyout -->
+  <div class="rail">
+    <div class="btn sel" style="top:20px"><i></i></div>
+    <div class="btn" style="top:56px"><i></i><span class="dot"></span></div>
+    <div class="btn" style="top:92px"><i></i></div>
+    <div class="divider" style="top:136px"></div>
+    <div class="btn open" style="top:150px"><i></i></div>
+    <div class="btn" style="top:186px"><i></i></div>
+    <div class="btn" style="top:222px"><i></i></div>
+  </div>
+  <div class="flyout">
+    <div class="title">Reports</div>
+    <div class="item"><i></i><s style="width:58px"></s></div>
+    <div class="item sel"><i></i><s style="width:74px"></s></div>
+    <div class="item"><i></i><s style="width:48px"></s></div>
+  </div>
+</div>
+</body>
+</html>

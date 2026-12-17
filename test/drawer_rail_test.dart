@@ -648,9 +648,7 @@ void main() {
     // Finds the drawer's own outer container: the one whose border radius has
     // a single rounded side (the AnimatedPressCard containers round all sides).
     BorderRadius drawerEdgeRadius(WidgetTester tester) {
-      for (final c in tester.widgetList<AnimatedContainer>(
-        find.byType(AnimatedContainer),
-      )) {
+      for (final c in tester.widgetList<Container>(find.byType(Container))) {
         final deco = c.decoration;
         if (deco is BoxDecoration && deco.borderRadius is BorderRadius) {
           final br = deco.borderRadius! as BorderRadius;
@@ -1089,21 +1087,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final drawer = tester
-          .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-          .firstWhere((c) {
-        final deco = c.decoration;
-        return deco is BoxDecoration &&
-            deco.borderRadius is BorderRadius &&
-            (deco.borderRadius! as BorderRadius).topLeft !=
-                (deco.borderRadius! as BorderRadius).topRight;
-      });
-      expect(drawer.duration, Duration.zero);
-
-      // The collapse is then instant rather than a 240ms slide.
+      // The collapse is instant rather than a 240ms slide, and lands straight
+      // on the rail's own buttons.
       controller.setCollapsed(true);
       await tester.pump();
       expect(drawerWidth(tester), 76);
+      expect(find.byTooltip('Home'), findsOneWidget);
     });
 
     // ---- Sweeping from one group to the next ------------------------------
@@ -1411,11 +1400,12 @@ void main() {
 
         final drawer = tester.getRect(find.byType(DrawerRail));
         final icon = tester.getRect(find.byIcon(Icons.home));
+        await tester.pumpAndSettle();
+
         final fixedEdgeGap =
             onRight ? drawer.right - icon.right : icon.left - drawer.left;
         final movingEdgeGap =
             onRight ? icon.left - drawer.left : drawer.right - icon.right;
-        await tester.pumpAndSettle();
 
         expect(
           fixedEdgeGap,

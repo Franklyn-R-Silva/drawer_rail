@@ -14,4 +14,5 @@ export 'src/drawer_model.dart';
 export 'src/drawer_rail.dart';
 export 'src/drawer_rail_controller.dart';
 export 'src/drawer_rail_labels.dart';
+export 'src/drawer_rail_layout.dart';
 export 'src/drawer_rail_theme.dart';

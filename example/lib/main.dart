@@ -23,24 +23,25 @@ class _ExampleAppState extends State<ExampleApp> {
             _mode = _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
       );
 
+  // Black and white: the drawer's own colors come from the scheme, so a
+  // monochrome scheme gives a monochrome drawer.
+  static ThemeData _theme(Brightness brightness) => ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.black,
+          brightness: brightness,
+          dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+        ),
+        useMaterial3: true,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final seed = const Color(0xFF6366F1);
     return MaterialApp(
       title: 'drawer_rail example',
       debugShowCheckedModeBanner: false,
       themeMode: _mode,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
       home: HomePage(
         isDark: _mode == ThemeMode.dark,
         onToggleTheme: _toggleTheme,
@@ -66,8 +67,24 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  var _controller = DrawerRailController(selectedId: 'dashboard');
+  // On a phone the drawer starts as the rail: its panel opens over the page.
+  var _controller = DrawerRailController(
+    selectedId: 'dashboard',
+    collapsed: _phoneWidth,
+  );
+
+  static bool get _phoneWidth {
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    return view.physicalSize.width / view.devicePixelRatio < 600;
+  }
+
   String _title = 'Dashboard';
+
+  /// Which version of the drawer's design to draw.
+  DrawerRailDesign _design = DrawerRailDesign.v2;
+
+  /// The button in the header that collapses the drawer.
+  DrawerCollapseButton _collapseButton = DrawerCollapseButton.toggle;
 
   /// Toggles between the default left drawer and a fully custom right one.
   bool _customRight = false;
@@ -83,6 +100,16 @@ class _HomePageState extends State<HomePage> {
   /// Whether opening a group closes the one that was open.
   bool _accordion = false;
 
+  bool _compact = false;
+  bool _dynamicWidth = false;
+  bool _wrapLabels = false;
+  bool _flyoutTitles = false;
+  bool _railOverflow = false;
+
+  /// Whether SAP's shell bar runs across the top, taking over the drawer's
+  /// collapse button and logo.
+  bool _shellBar = false;
+
   /// `accordion` is fixed at construction, so the switch swaps the controller,
   /// keeping what is collapsed and selected.
   void _setAccordion(bool value) {
@@ -92,6 +119,7 @@ class _HomePageState extends State<HomePage> {
       _controller = DrawerRailController(
         accordion: value,
         collapsed: old.collapsed,
+        mode: old.mode,
         selectedId: old.selectedId,
       );
     });
@@ -108,8 +136,9 @@ class _HomePageState extends State<HomePage> {
   /// Simulate navigation by just updating the content area title.
   void _go(String title) => setState(() => _title = title);
 
-  /// A fully customized theme placing the drawer on the right, with a green
-  /// accent, wider layout, custom chrome icons and non-uppercase sections.
+  /// A fully customized theme placing the drawer on the right: an inverted,
+  /// black drawer, wider layout, custom chrome icons and sentence-case
+  /// sections.
   static const _rightTheme = DrawerRailTheme(
     position: DrawerRailPosition.right,
     expandedWidth: 320,
@@ -122,13 +151,23 @@ class _HomePageState extends State<HomePage> {
     pressedScale: 0.95,
     // Use a flat background highlight on hover instead of the default shadow.
     hoverEffect: DrawerHoverEffect.highlight,
+    hoverHighlightColor: Color(0x1FFFFFFF),
     // Snappier hover feedback than the 160ms default.
     hoverAnimationDuration: Duration(milliseconds: 120),
     sectionUppercase: false,
-    selectedColor: Color(0xFF10B981),
-    onSelectedColor: Colors.white,
-    sectionColor: Color(0xFF10B981),
-    badgeCountColor: Color(0xFFF43F5E),
+    backgroundColor: Color(0xFF0A0A0A),
+    selectedColor: Colors.white,
+    onSelectedColor: Colors.black,
+    iconColor: Colors.white,
+    labelColor: Colors.white,
+    sectionColor: Color(0xB3FFFFFF),
+    mutedColor: Color(0x99FFFFFF),
+    dividerColor: Color(0x33FFFFFF),
+    menuBackgroundColor: Color(0xFF1C1C1C),
+    searchFillColor: Color(0xFF1C1C1C),
+    badgeTextColor: Color(0xFF2A2A2A),
+    badgeCountColor: Colors.white,
+    indicatorColor: Colors.white,
     sectionTextStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
     labelTextStyle: TextStyle(fontWeight: FontWeight.w600),
     // On a right-side drawer, flip the chevrons to point toward the edge.
@@ -140,23 +179,50 @@ class _HomePageState extends State<HomePage> {
     groupAnimationCurve: Curves.easeOutBack,
   );
 
-  /// Layers the pointer behavior on top of whichever look is selected.
+  /// The look and behavior picked in the panel, layered one over the other.
   ///
-  /// `hoverAdaptive` is the one-line way to make the drawer pointer-driven:
+  /// `version` sets a design with its own sizes and colors; `compact` shrinks
+  /// whatever it is given; the switches below turn single options on; and
+  /// `hoverAdaptive` is the one-line way to make the drawer pointer-driven —
   /// it switches the rail to hover and leaves links on click, since
   /// navigating because the pointer paused somewhere is hostile. Groups stay
   /// on click by default too; this demo opts them into hover so sweeping from
-  /// one group to the next is something you can try. Everything else from the
-  /// base theme is kept untouched.
+  /// one group to the next is something you can try.
   DrawerRailTheme get _theme {
-    final base = _customRight ? _rightTheme : const DrawerRailTheme();
-    if (!_hoverDriven) return base;
+    var theme = DrawerRailTheme.version(
+      _design,
+      base: _customRight ? _rightTheme : const DrawerRailTheme(),
+      brightness:
+          widget.isDark || _customRight ? Brightness.dark : Brightness.light,
+      // SAP's cozy density on a touch screen: rows a finger can hit.
+      cozy: switch (Theme.of(context).platform) {
+        TargetPlatform.android || TargetPlatform.iOS => true,
+        _ => false,
+      },
+    );
+    if (_compact) theme = DrawerRailTheme.compact(base: theme);
+    // Under the shell bar the drawer's top corner meets the bar: square it.
+    if (_shellBar) theme = theme.copyWith(borderRadius: 0);
+    theme = theme.copyWith(
+      dynamicWidth: _dynamicWidth,
+      wrapLabels: _wrapLabels,
+      flyoutHeader: _flyoutTitles ? true : null,
+      railOverflow: _railOverflow ? DrawerRailOverflow.menu : null,
+    );
+    if (!_hoverDriven) return theme;
     return DrawerRailTheme.hoverAdaptive(
-      base: base,
+      base: theme,
       autoCollapse: _autoCollapse,
       groupTrigger: DrawerActivationMode.hover,
     );
   }
+
+  DrawerLink _page(String id, String label, {IconData? icon}) => DrawerLink(
+        id: id,
+        icon: icon,
+        label: label,
+        onTap: (_) => _go(label),
+      );
 
   List<DrawerEntry> get _entries => [
         const DrawerSection('Main'),
@@ -181,12 +247,6 @@ class _HomePageState extends State<HomePage> {
           onTap: (_) => _go('Notifications'),
         ),
         DrawerLink(
-          id: 'favourites',
-          icon: Icons.star_outline_rounded,
-          label: 'Favourites',
-          onTap: (_) => _go('Favourites'),
-        ),
-        DrawerLink(
           id: 'payments',
           icon: Icons.account_balance_wallet_outlined,
           label: 'Payments',
@@ -199,24 +259,10 @@ class _HomePageState extends State<HomePage> {
           icon: Icons.apps_rounded,
           label: 'Services',
           children: [
-            DrawerLink(
-              id: 'it_consulting',
-              icon: Icons.computer_rounded,
-              label: 'IT Consulting',
-              onTap: (_) => _go('IT Consulting'),
-            ),
-            DrawerLink(
-              id: 'cloud',
-              icon: Icons.cloud_outlined,
-              label: 'Cloud Solutions',
-              onTap: (_) => _go('Cloud Solutions'),
-            ),
-            DrawerLink(
-              id: 'mobile',
-              icon: Icons.phone_android_rounded,
-              label: 'Mobile Apps',
-              onTap: (_) => _go('Mobile Apps'),
-            ),
+            _page('it_consulting', 'IT Consulting',
+                icon: Icons.computer_rounded),
+            _page('cloud', 'Cloud Solutions', icon: Icons.cloud_outlined),
+            _page('mobile', 'Mobile Apps', icon: Icons.phone_android_rounded),
           ],
         ),
         // A second group, so hovering straight from one to the next is
@@ -231,19 +277,42 @@ class _HomePageState extends State<HomePage> {
           label: 'Reports',
           badge: const DrawerBadge.text('New'),
           children: [
-            DrawerLink(
-              id: 'sales',
-              icon: Icons.attach_money_rounded,
-              label: 'Sales',
-              onTap: (_) => _go('Sales'),
-            ),
-            DrawerLink(
-              id: 'traffic',
-              icon: Icons.trending_up_rounded,
-              label: 'Traffic',
-              onTap: (_) => _go('Traffic'),
+            _page('sales', 'Sales', icon: Icons.attach_money_rounded),
+            _page('traffic', 'Traffic', icon: Icons.trending_up_rounded),
+          ],
+        ),
+        // A group that is a page of its own: its label opens the overview,
+        // its chevron opens the group. Three levels deep, with text-only
+        // children, the way SAP's side navigation nests them.
+        DrawerGroup(
+          id: 'sales_area',
+          icon: Icons.storefront_outlined,
+          selectedIcon: Icons.storefront_rounded,
+          label: 'Sales area',
+          onTap: (_) => _go('Sales area'),
+          children: [
+            _page('leads', 'Leads'),
+            _page('quotes', 'Quotes'),
+            DrawerGroup(
+              id: 'orders',
+              label: 'Orders',
+              children: [
+                _page('open_orders', 'Open orders'),
+                _page('returns', 'Returns'),
+              ],
             ),
           ],
+        ),
+      ];
+
+  /// Pinned below the scrolling menu, like SAP's fixed items.
+  List<DrawerEntry> get _footerEntries => [
+        DrawerLink(
+          id: 'create',
+          icon: Icons.add_rounded,
+          label: 'Quick create',
+          emphasized: true,
+          onTap: (_) => _go('Quick create'),
         ),
         DrawerLink(
           id: 'settings',
@@ -257,46 +326,57 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final theme = _theme;
+    final phone = MediaQuery.sizeOf(context).width < 600;
 
     final drawer = DrawerRail(
       controller: _controller,
       entries: _entries,
-      theme: _theme,
-      headerBuilder: (context, collapsed) {
-        final logo = CircleAvatar(
-          radius: 20,
-          backgroundColor: scheme.primary,
-          child: Text(
-            'DR',
-            style: TextStyle(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        );
-        if (collapsed) return logo;
-        return Row(
-          children: [
-            logo,
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'drawer_rail',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
+      footerEntries: _footerEntries,
+      theme: theme,
+      // With the shell bar, its menu button and logo take over these.
+      collapseButton: _shellBar ? DrawerCollapseButton.none : _collapseButton,
+      headerBuilder: _shellBar
+          ? null
+          : (context, collapsed) {
+              final logo = CircleAvatar(
+                radius: 20,
+                backgroundColor: _customRight ? Colors.white : scheme.primary,
+                child: Text(
+                  'DR',
+                  style: TextStyle(
+                    color: _customRight ? Colors.black : scheme.onPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ),
-          ],
-        );
-      },
+              );
+              if (collapsed) return logo;
+              return Row(
+                children: [
+                  logo,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'drawer_rail',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: _customRight ? Colors.white : null,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
       footerBuilder: (context, collapsed) {
+        final fg = _customRight ? Colors.white : scheme.onSurfaceVariant;
         if (collapsed) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: IconButton(
               tooltip: 'Dark mode',
+              color: fg,
               icon: Icon(
                 widget.isDark
                     ? Icons.dark_mode_rounded
@@ -315,13 +395,17 @@ class _HomePageState extends State<HomePage> {
                     ? Icons.dark_mode_rounded
                     : Icons.light_mode_rounded,
                 size: 20,
-                color: scheme.onSurfaceVariant,
+                color: fg,
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Dark mode',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _customRight ? Colors.white : null,
+                  ),
                 ),
               ),
               Switch(
@@ -334,11 +418,26 @@ class _HomePageState extends State<HomePage> {
       },
     );
 
-    final content = Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: SingleChildScrollView(
+    Widget toggle(
+      String title,
+      String subtitle,
+      bool value,
+      ValueChanged<bool>? onChanged,
+    ) =>
+        SwitchListTile(
+          dense: true,
+          value: value,
+          onChanged: onChanged,
+          title: Text(title),
+          subtitle: Text(subtitle),
+        );
+
+    final content = Padding(
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -348,9 +447,57 @@ class _HomePageState extends State<HomePage> {
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 24),
-                // Scale the button down if the content area is too narrow (e.g.
-                // on a phone where the expanded drawer leaves little room), so
-                // it never overflows.
+                // Each design version is kept as it shipped: v1 is the
+                // drawer up to 0.9, v2 the same look in fluid motion, v3
+                // SAP's Horizon web side navigation.
+                SegmentedButton<DrawerRailDesign>(
+                  segments: const [
+                    ButtonSegment(
+                      value: DrawerRailDesign.v1,
+                      label: Text('v1 classic'),
+                    ),
+                    ButtonSegment(
+                      value: DrawerRailDesign.v2,
+                      label: Text('v2 fluid'),
+                    ),
+                    ButtonSegment(
+                      value: DrawerRailDesign.v3,
+                      label: Text('v3 Horizon'),
+                    ),
+                  ],
+                  selected: {_design},
+                  onSelectionChanged: (s) => setState(() => _design = s.single),
+                ),
+                const SizedBox(height: 12),
+                // One button in the header, in each of its shapes.
+                SegmentedButton<DrawerCollapseButton>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: DrawerCollapseButton.toggle,
+                      label: Text('Toggle'),
+                    ),
+                    ButtonSegment(
+                      value: DrawerCollapseButton.menu,
+                      label: Text('Mode menu'),
+                    ),
+                    ButtonSegment(
+                      value: DrawerCollapseButton.toggleWithContextMenu,
+                      label: Text('Right-click'),
+                    ),
+                    ButtonSegment(
+                      value: DrawerCollapseButton.toggleWithArrow,
+                      label: Text('Arrow'),
+                    ),
+                  ],
+                  selected: {_collapseButton},
+                  onSelectionChanged: (s) =>
+                      setState(() => _collapseButton = s.single),
+                ),
+                const SizedBox(height: 12),
+                // Scale the button down if the content area is too narrow
+                // (e.g. on a phone where the expanded drawer leaves little
+                // room), so it never overflows.
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: FilledButton.tonalIcon(
@@ -364,47 +511,77 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                // Flip the behavior live, so the difference between click- and
-                // hover-driven, or free and accordion groups, is something you
-                // can feel rather than read about.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          value: _hoverDriven,
-                          onChanged: (v) => setState(() => _hoverDriven = v),
-                          title: const Text('Open on hover'),
-                          subtitle: const Text(
-                            'The rail expands and groups open when the pointer '
-                            'rests on them. Clicking still works.',
-                          ),
-                        ),
-                        SwitchListTile(
-                          value: _autoCollapse,
-                          // Only meaningful while hover drives the drawer.
-                          onChanged: _hoverDriven
-                              ? (v) => setState(() => _autoCollapse = v)
-                              : null,
-                          title: const Text('Close on exit'),
-                          subtitle: const Text(
-                            'Leaving the drawer also collapses one you left '
+                const SizedBox(height: 16),
+                // Flip the behavior live, so the difference between click-
+                // and hover-driven, or free and accordion groups, is
+                // something you can feel rather than read about.
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      toggle(
+                        'Open on hover',
+                        'The rail expands and groups open when the pointer '
+                            'rests on them. Clicking still works. A mode '
+                            'picked from the mode menu takes over the rail.',
+                        _hoverDriven,
+                        (v) => setState(() => _hoverDriven = v),
+                      ),
+                      toggle(
+                        'Close on exit',
+                        'Leaving the drawer also collapses one you left '
                             'expanded, without rewriting the pinned state.',
-                          ),
-                        ),
-                        SwitchListTile(
-                          value: _accordion,
-                          onChanged: _setAccordion,
-                          title: const Text('Accordion groups'),
-                          subtitle: const Text(
-                            'Opening a group closes the one that was open.',
-                          ),
-                        ),
-                      ],
-                    ),
+                        _autoCollapse,
+                        // Only meaningful while hover drives the drawer.
+                        _hoverDriven
+                            ? (v) => setState(() => _autoCollapse = v)
+                            : null,
+                      ),
+                      toggle(
+                        'Accordion groups',
+                        'Opening a group closes the one that was open.',
+                        _accordion,
+                        _setAccordion,
+                      ),
+                      toggle(
+                        'Compact',
+                        'Smaller rows, icons and rail.',
+                        _compact,
+                        (v) => setState(() => _compact = v),
+                      ),
+                      toggle(
+                        'Dynamic width',
+                        'The panel narrows to its widest entry.',
+                        _dynamicWidth,
+                        (v) => setState(() => _dynamicWidth = v),
+                      ),
+                      toggle(
+                        'Wrap labels',
+                        'A long label wraps instead of being cut short.',
+                        _wrapLabels,
+                        (v) => setState(() => _wrapLabels = v),
+                      ),
+                      toggle(
+                        'Flyout titles',
+                        "A group's flyout in the rail starts with its name.",
+                        _flyoutTitles,
+                        (v) => setState(() => _flyoutTitles = v),
+                      ),
+                      toggle(
+                        'Shell bar',
+                        "SAP's top bar: the menu button and the logo move "
+                            'up, with a search field and actions.',
+                        _shellBar,
+                        (v) => setState(() => _shellBar = v),
+                      ),
+                      toggle(
+                        '"More" in the rail',
+                        'Entries the rail has no room for move behind a '
+                            '"more" button.',
+                        _railOverflow,
+                        (v) => setState(() => _railOverflow = v),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -423,12 +600,97 @@ class _HomePageState extends State<HomePage> {
       ),
     );
 
-    // Order the row so the drawer sits on the side its theme declares.
-    final onRight = _theme.position == DrawerRailPosition.right;
     return Scaffold(
-      body: Row(
-        children: onRight ? [content, drawer] : [drawer, content],
-      ),
+      // In place of an AppBar, not beside one: a single bar across the top.
+      appBar: !_shellBar
+          ? null
+          : DrawerRailShellBar(
+              controller: _controller,
+              collapseButton: _collapseButton,
+              theme: theme,
+              logo: CircleAvatar(
+                radius: 14,
+                backgroundColor: _customRight ? Colors.white : scheme.primary,
+                child: Text(
+                  'DR',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: _customRight ? Colors.black : scheme.onPrimary,
+                  ),
+                ),
+              ),
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Flexible(child: Text('drawer_rail')),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'Demo',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              search: const SizedBox(
+                height: 36,
+                child: TextField(
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Search',
+                    suffixIcon: Icon(Icons.search_rounded, size: 20),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                    ),
+                  ),
+                ),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Notifications',
+                  onPressed: () {},
+                  icon: const Badge(
+                    label: Text('10'),
+                    child: Icon(Icons.notifications_none_rounded),
+                  ),
+                ),
+                // On a phone, fewer actions leave the title its room.
+                if (!phone)
+                  IconButton(
+                    tooltip: 'Help',
+                    onPressed: () {},
+                    icon: const Icon(Icons.help_outline_rounded),
+                  ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: CircleAvatar(
+                    radius: 14,
+                    child: Icon(Icons.person_rounded, size: 18),
+                  ),
+                ),
+                if (!phone)
+                  IconButton(
+                    tooltip: 'Apps',
+                    onPressed: () {},
+                    icon: const Icon(Icons.apps_rounded),
+                  ),
+              ],
+            ),
+      // Beside the page on a wide screen, over it on a phone.
+      body: DrawerRailLayout(drawer: drawer, body: content),
     );
   }
 }

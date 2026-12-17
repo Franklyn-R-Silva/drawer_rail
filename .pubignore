@@ -25,6 +25,11 @@ screenshots/*
 !screenshots/wide-rail.png
 !screenshots/wide-dark.png
 !screenshots/wide-right.png
+!screenshots/wide-horizon.png
+!screenshots/shell-bar.png
+
+# The source of the README banner.
+tool/
 
 # An index of the GitHub docs for AI assistants; the package already ships the
 # README it points to.
