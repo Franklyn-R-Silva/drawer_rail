@@ -75,41 +75,68 @@ class DrawerSection extends DrawerEntry {
   final String label;
 }
 
+/// An entry the user can act on — a [DrawerLink] or a [DrawerGroup] — and
+/// so the only kind a group can hold.
+///
+/// The [id] must be unique across the whole drawer, nested items included.
+sealed class DrawerItem extends DrawerEntry {
+  const DrawerItem();
+
+  /// A stable, unique identifier.
+  String get id;
+
+  /// The leading icon, or `null` for a text-only item.
+  ///
+  /// A top-level item without one shows its first letter in the collapsed
+  /// rail, where there is no room for its label.
+  IconData? get icon;
+
+  /// The icon shown instead of [icon] while the item is selected — or, for a
+  /// group, while something inside it is. Falls back to [icon].
+  IconData? get selectedIcon;
+
+  /// The visible label.
+  String get label;
+
+  /// An optional badge (text or count) shown at the trailing edge.
+  DrawerBadge? get badge;
+}
+
 /// A tappable destination in the drawer.
 ///
 /// [onTap] receives the drawer's own [BuildContext] and is responsible for the
 /// navigation (or any other side effect). The [id] must be unique across the
 /// whole entry list; it is what the drawer uses to mark the selected item.
-class DrawerLink extends DrawerEntry {
+class DrawerLink extends DrawerItem {
   /// Creates a link entry.
   const DrawerLink({
     required this.id,
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
     this.badge,
     this.danger = false,
     this.selectedIcon,
     this.enabled = true,
+    this.emphasized = false,
   });
 
-  /// A stable, unique identifier used for selection highlighting.
+  @override
   final String id;
 
-  /// The leading icon.
-  final IconData icon;
+  @override
+  final IconData? icon;
 
-  /// The icon shown instead of [icon] while this link is selected — typically
-  /// the filled variant of an outlined [icon]. Falls back to [icon].
+  @override
   final IconData? selectedIcon;
 
-  /// The visible label.
+  @override
   final String label;
 
   /// Called with the drawer's context when the link is tapped.
   final void Function(BuildContext context) onTap;
 
-  /// An optional badge (text or count) shown at the trailing edge.
+  @override
   final DrawerBadge? badge;
 
   /// Whether this link uses destructive styling (e.g. "Sign out"), tinting the
@@ -123,43 +150,68 @@ class DrawerLink extends DrawerEntry {
   /// resting on it under hover activation, or choosing it from the search does
   /// nothing, and it is not a keyboard focus stop.
   final bool enabled;
+
+  /// Whether the link is drawn as an action — outlined, with its label and
+  /// icon in `DrawerRailTheme.indicatorColor` — rather than as a destination:
+  /// a "Create" or "New ticket" among the footer entries, say, like SAP's
+  /// Quick Create. Defaults to `false`.
+  final bool emphasized;
 }
 
-/// An expandable group of [DrawerLink]s, for example `"Reports"` containing
+/// An expandable group of [DrawerItem]s, for example `"Reports"` containing
 /// several report screens.
 ///
 /// When the drawer is expanded the group expands inline; when the drawer is
 /// collapsed to the rail the group opens as a flyout menu anchored to its icon.
-class DrawerGroup extends DrawerEntry {
+///
+/// A group can hold other groups, for a second and third level of navigation:
+/// they expand inline under it in the panel, and open as submenus of its
+/// flyout in the rail.
+///
+/// Give it an [onTap] and the group is a destination of its own as well: its
+/// label navigates, and only its chevron expands it.
+class DrawerGroup extends DrawerItem {
   /// Creates a group entry with the given [children].
   const DrawerGroup({
     required this.id,
-    required this.icon,
+    this.icon,
     required this.label,
     required this.children,
     this.badge,
     this.selectedIcon,
+    this.onTap,
   });
 
-  /// A stable, unique identifier for this group.
+  @override
   final String id;
 
-  /// The leading icon.
-  final IconData icon;
+  @override
+  final IconData? icon;
 
-  /// The icon shown instead of [icon] while one of [children] is selected.
-  /// Falls back to [icon].
+  @override
   final IconData? selectedIcon;
 
-  /// Whether the link with [id] is one of this group's [children].
-  bool contains(String? id) => id != null && children.any((c) => c.id == id);
+  /// Whether the item with [id] is somewhere inside this group, at any depth.
+  bool contains(String? id) =>
+      id != null &&
+      children.any(
+        (c) => c.id == id || (c is DrawerGroup && c.contains(id)),
+      );
 
-  /// The visible label.
+  @override
   final String label;
 
-  /// The links revealed when the group is open.
-  final List<DrawerLink> children;
+  /// The items revealed when the group is open: links, or groups of their own.
+  final List<DrawerItem> children;
 
-  /// An optional badge shown at the trailing edge of the group header.
+  @override
   final DrawerBadge? badge;
+
+  /// Called with the drawer's context when the group's label is tapped, which
+  /// makes the group a destination as well as a container: it is then
+  /// selected by its own [id], and only its chevron opens and closes it. In
+  /// the collapsed rail its flyout gets a header that navigates.
+  ///
+  /// `null` (the default) keeps the whole header a toggle.
+  final void Function(BuildContext context)? onTap;
 }

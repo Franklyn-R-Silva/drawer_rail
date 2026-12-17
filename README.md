@@ -1,21 +1,32 @@
-# drawer_rail
+<h1 align="center">
+  <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/banner.png" alt="drawer_rail" width="860">
+</h1>
 
-[![pub package](https://img.shields.io/pub/v/drawer_rail.svg)](https://pub.dev/packages/drawer_rail)
-[![pub points](https://img.shields.io/pub/points/drawer_rail?label=pub%20points&color=brightgreen)](https://pub.dev/packages/drawer_rail/score)
-[![likes](https://img.shields.io/pub/likes/drawer_rail)](https://pub.dev/packages/drawer_rail/score)
-[![CI](https://github.com/Franklyn-R-Silva/drawer_rail/actions/workflows/ci.yaml/badge.svg)](https://github.com/Franklyn-R-Silva/drawer_rail/actions/workflows/ci.yaml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Franklyn-R-Silva/drawer_rail/badge)](https://scorecard.dev/viewer/?uri=github.com/Franklyn-R-Silva/drawer_rail)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17139/badge)](https://www.bestpractices.dev/projects/17139)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://pub.dev/packages/drawer_rail"><img src="https://img.shields.io/pub/v/drawer_rail.svg" alt="pub package"></a>
+  <a href="https://pub.dev/packages/drawer_rail/score"><img src="https://img.shields.io/pub/points/drawer_rail?label=pub%20points&color=brightgreen" alt="pub points"></a>
+  <a href="https://pub.dev/packages/drawer_rail/score"><img src="https://img.shields.io/pub/likes/drawer_rail" alt="likes"></a>
+  <a href="https://github.com/Franklyn-R-Silva/drawer_rail/actions/workflows/ci.yaml"><img src="https://github.com/Franklyn-R-Silva/drawer_rail/actions/workflows/ci.yaml/badge.svg" alt="CI"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Franklyn-R-Silva/drawer_rail"><img src="https://api.scorecard.dev/projects/github.com/Franklyn-R-Silva/drawer_rail/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/17139"><img src="https://www.bestpractices.dev/projects/17139/badge" alt="OpenSSF Best Practices"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
+</p>
 
-Flutter's `NavigationRail` and `NavigationDrawer` in one widget: a themeable
-side navigation panel that collapses to an icon rail.
+**Flutter's `NavigationRail` and `NavigationDrawer` in one widget: a themeable
+side navigation panel that collapses to an icon rail, with search, badges,
+nested groups, flyouts, a mode menu and three designs to pick from, SAP
+Horizon included.**
+
+```sh
+flutter pub add drawer_rail
+```
 
 ### [▶ Try the live demo](https://franklyn-r-silva.github.io/drawer_rail/)
 
 The [example app](example/lib/main.dart), running in your browser: collapse it
-to the rail, hover it open, search, open a group as a flyout, and switch to a
-fully custom right-side theme.
+to the rail, hover it open, search, open a group as a flyout, switch between
+the three designs and the collapse buttons, and try a fully custom right-side
+theme.
 
 <p align="center">
   <img
@@ -33,7 +44,9 @@ fully custom right-side theme.
 | :---: | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/panel.png" alt="The expanded panel: search field, section labels, text and count badges, an open group with the selected link, and a dark-mode footer" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/search.png" alt="Searching for repo: the panel shows only the matching links, flat, without sections or group headers" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/rail-flyout.png" alt="The collapsed icon rail with the Reports group open as a flyout menu beside it" width="107" /> |
 | **Dark mode** | **Dark rail** | **Custom theme, on the right** |
-| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/panel-dark.png" alt="The expanded panel in dark mode, colored from the app ColorScheme" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/rail-dark.png" alt="The collapsed icon rail in dark mode" width="107" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/custom-right.png" alt="A fully custom theme: the drawer on the right, green accent, sentence-case sections and a flat hover highlight" width="191" /> |
+| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/panel-dark.png" alt="The expanded panel in dark mode, colored from the app ColorScheme" width="180" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/rail-dark.png" alt="The collapsed icon rail in dark mode" width="107" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/custom-right.png" alt="A fully custom theme: an inverted black drawer on the right, with sentence-case sections and a flat hover highlight" width="191" /> |
+| **SAP Horizon (`v3`)** | **Horizon rail** | |
+| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/horizon.png" alt="The v3 SAP Horizon design: flat 32 px rows, the selected link marked by a pale blue tint and a blue bar on its leading edge, chevrons that point along the row while closed" width="169" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/horizon-rail.png" alt="The v3 SAP Horizon rail: square icon buttons, a small arrow beside each group, and the selected item marked by a blue bar" width="107" /> | |
 
 `DrawerRail` has two states, both driven by your app's `ColorScheme`:
 
@@ -46,8 +59,21 @@ State lives in a plain `ChangeNotifier` (`DrawerRailController`), so there is
 
 ## Features
 
-- 🧩 Declarative content: `DrawerSection`, `DrawerLink`, `DrawerGroup`.
+- 🧩 Declarative content: `DrawerSection`, `DrawerLink`, `DrawerGroup`, with
+  **nested groups** as deep as you need, groups that navigate, text-only items
+  and `footerEntries` pinned below the menu.
+- 🗂️ **Three designs, you pick:** `v1` (the classic drawer, the default), `v2`
+  (the same look in fluid motion) and `v3` (SAP Fiori Horizon's web side
+  navigation). Each stays as it shipped; new ones get a new number.
 - ↔️ Animated collapse between a full panel and an icon rail.
+- 🔘 **One collapse button with the mode menu** (expanded, collapsed, expand
+  on hover), as a menu, a right-click/long press or a small arrow, or the
+  classic chevron alone.
+- 🧭 **An optional shell bar** across the top, after SAP's: the menu button,
+  logo, title, search and actions, in place of your `AppBar`.
+- 📱 **Responsive**: `DrawerRailLayout` opens the panel over the page on a
+  phone instead of squeezing it, the shell bar folds its search into a button
+  on narrow screens, and `v3` has SAP's cozy density for touch.
 - 🖱️ **Opens and closes by itself on hover** (web/desktop), without ever
   overwriting the state you persist.
 - 👆 **Correct cursors**: a hand over anything clickable, an arrow everywhere
@@ -65,11 +91,17 @@ State lives in a plain `ChangeNotifier` (`DrawerRailController`), so there is
 - 🦻 Screen readers hear each item as a button, which one is current, and
   whether a group is open.
 - 🧱 Custom header and footer slots (avatar, dark-mode toggle, sign out, …).
+- 📐 SAP's compact density, a panel that fits its widest label, labels that
+  wrap, and a "more" button when the rail runs out of room.
 - 🧪 No runtime dependencies beyond Flutter.
 
 **Contents:** [Installation](#installation) · [Quick start](#quick-start) ·
-[Entries](#entries) · [Search](#search) · [The controller](#the-controller) ·
-[Theming](#theming--fully-customizable) ·
+[Entries](#entries) · [Search](#search) ·
+[Design versions](#design-versions-v1-v2-v3) ·
+[Collapse button & modes](#collapse-button--modes) ·
+[Shell bar](#shell-bar-optional-top-bar) ·
+[Phones](#phones-and-narrow-screens) ·
+[The controller](#the-controller) · [Theming](#theming--fully-customizable) ·
 [Hover](#opening-and-closing-on-hover-web--desktop) · [Cursors](#cursors) ·
 [Header & footer](#header--footer) · [Localization](#localization) ·
 [FAQ](#faq)
@@ -85,7 +117,7 @@ to you:
 | -------- | --- |
 | A narrow strip of destinations, optionally `extended` to show labels | `NavigationRail` |
 | A modal drawer that slides over the screen (`Scaffold.drawer`), common on phones | `NavigationDrawer` |
-| **One** widget that is a full panel *and* collapses to an icon rail, with search, sections, nested groups (flyouts in the rail), badges and hover-to-open | `drawer_rail` |
+| **One** widget that is a full panel *and* collapses to an icon rail, with search, sections, nested groups (flyouts in the rail), badges, hover-to-open and a SAP Horizon look | `drawer_rail` |
 
 Flutter's two select a destination by `selectedIndex`; drawer_rail selects by
 a string `id`, which is easier to map from a route. drawer_rail is not meant
@@ -97,7 +129,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.9.1
+  drawer_rail: ^0.10.0
 ```
 
 Or let pub add it for you:
@@ -184,15 +216,47 @@ class _HomePageState extends State<HomePage> {
 
 > `DrawerRail` renders at a fixed width and animates it. Place it in a `Row`
 > (or any layout that gives it an unbounded cross axis), **not** in the
-> `Scaffold.drawer` slot.
+> `Scaffold.drawer` slot. For phones, use
+> [`DrawerRailLayout`](#phones-and-narrow-screens) instead of the `Row`.
+
+## Phones and narrow screens
+
+In a `Row`, a 300 px panel on a 390 px phone leaves the page a sliver.
+`DrawerRailLayout` takes the drawer and the page and lays them out by width:
+from 600 px up it is the same `Row`; narrower, the rail keeps its place beside
+the page, and the expanded panel opens **over** it with a scrim, as a modal
+drawer does. A tap on the scrim, or Escape while the focus is in the drawer,
+collapses it again; while it is open, Tab cannot reach the page beneath.
+
+```dart
+Scaffold(
+  body: DrawerRailLayout(
+    drawer: DrawerRail(controller: _controller, entries: _entries),
+    body: const Content(),
+  ),
+);
+```
+
+| On a phone, the rail beside the page | The panel opens over the page |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/phone-rail.png" alt="A 390 px phone: the shell bar with the menu button over the rail, the logo, the title and two actions; the icon rail beside the page, which keeps the rest of the width" width="240" /> | <img src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/phone-panel.png" alt="The same phone with the panel open over the page, a scrim dimming the page behind it" width="240" /> |
+
+Start the controller collapsed on a phone, so the page shows first, and tune
+the breakpoint with `overlayBelowWidth` (or `0` to never overlay) and the
+scrim with `scrimColor`. A hover peek opens over the page without the scrim:
+it closes by itself.
+
+For touch screens, `DrawerRailTheme.version(DrawerRailDesign.v3, cozy: true)`
+gives Horizon's cozy density — 44 px rows and rail buttons instead of the
+32 px measured for a mouse. `v1` and `v2` are 44 px already.
 
 ## Entries
 
 | Type            | Purpose                                                        |
 | --------------- | ------------------------------------------------------------- |
 | `DrawerSection` | A non-interactive header; a divider in the collapsed rail.    |
-| `DrawerLink`    | A tappable destination with `id`, `icon`, `label`, `onTap`.   |
-| `DrawerGroup`   | A group of links; expands inline, or opens a flyout collapsed.|
+| `DrawerLink`    | A tappable destination with `id`, `label`, `onTap` and an optional `icon`. |
+| `DrawerGroup`   | Links and further groups; expands inline, or opens a flyout collapsed. With `onTap`, a destination too. |
 
 <p align="center">
   <img
@@ -214,6 +278,71 @@ Give a link a `selectedIcon` — typically the filled variant of an outlined
 icon — and it swaps in while the link is selected. A `DrawerGroup`'s
 `selectedIcon` shows while one of its children is selected, so a closed group
 still tells you where you are. No need to rebuild the entries to swap icons.
+
+### Nested groups, and groups that navigate
+
+A group's `children` take links *and* groups, as deep as your menu goes. In
+the panel each level unfolds inline, one indent further in; in the rail, a
+nested group is a submenu of the flyout. Search reaches every level.
+
+```dart
+DrawerGroup(
+  id: 'sales_area',
+  icon: Icons.storefront_outlined,
+  label: 'Sales area',
+  onTap: (context) => _open(context, const SalesPage()), // optional
+  children: [
+    DrawerLink(id: 'leads', label: 'Leads', onTap: _openLeads),
+    DrawerGroup(
+      id: 'orders',
+      label: 'Orders',
+      children: [
+        DrawerLink(id: 'open_orders', label: 'Open orders', onTap: _openOrders),
+        DrawerLink(id: 'returns', label: 'Returns', onTap: _openReturns),
+      ],
+    ),
+  ],
+)
+```
+
+Give a group an `onTap` and it becomes a destination as well: its label opens
+it and selects it, and only its chevron expands it. In the rail its flyout
+starts with a header that does the same. With `accordion: true`, opening a
+nested group keeps the groups around it open.
+
+`icon` is optional on links and groups; in the rail, an item without one shows
+its first letter.
+
+### Footer entries and actions
+
+`footerEntries` are pinned below the scrolling menu and above the
+`footerBuilder`, set apart by a divider and collapsed like the rest — settings,
+help, a "create" action. `emphasized: true` draws a link as an outlined action
+in `DrawerRailTheme.indicatorColor`, like SAP's Quick Create:
+
+```dart
+DrawerRail(
+  controller: _controller,
+  entries: _entries,
+  footerEntries: [
+    DrawerLink(
+      id: 'create',
+      icon: Icons.add_rounded,
+      label: 'Quick create',
+      emphasized: true,
+      onTap: _create,
+    ),
+    DrawerLink(
+      id: 'settings',
+      icon: Icons.settings_outlined,
+      label: 'Settings',
+      onTap: _openSettings,
+    ),
+  ],
+);
+```
+
+Their ids share the uniqueness rule with `entries`, and search finds them too.
 
 ### Badges
 
@@ -258,6 +387,172 @@ anywhere outside the drawer, puts back the rail the user chose, and
 
 `showSearch: false` removes the field and the rail button alike.
 
+## Design versions (v1, v2, v3)
+
+The drawer's look is versioned. Each design is kept exactly as it shipped, so
+an app picks one and keeps it until it chooses to move on; a new design gets
+the next number rather than changing one you already use.
+
+| Design | What you get |
+| ------ | ------------ |
+| `DrawerRailDesign.v1` (default) | The drawer as it was up to 0.9: panel and rail swap at once while the width slides. |
+| `DrawerRailDesign.v2` | The same look in fluid motion: items narrow into rail buttons, labels fade without being squeezed into an ellipsis, captions thin to dividers, the header and footer ease to their new height, flyouts slide out of the rail. |
+| `DrawerRailDesign.v3` | SAP Fiori Horizon's web side navigation, measured from SAP's own component: flat, 32 px rows, the selected item marked by a tint and a bar on its leading edge, a chevron that points along the row while closed, an arrow beside each group in the rail. |
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/versions.gif"
+    alt="The three designs collapsing in turn: v1 swaps the panel for the rail at once, v2 eases the panel into the rail's shape, and v3 shows the flat SAP Horizon panel and rail"
+    width="480"
+  />
+</p>
+
+`DrawerRailTheme.version` gives a design its sizes and colors as well; `base`
+keeps whatever else you set:
+
+```dart
+DrawerRail(
+  controller: _controller,
+  entries: _entries,
+  theme: DrawerRailTheme.version(
+    DrawerRailDesign.v3,
+    brightness: Theme.of(context).brightness,
+  ),
+);
+```
+
+`v1` and `v2` only set `design`. `v3` sets Horizon's measured values: a 256 px
+panel and 64 px rail, 32 px rows, 16 px icons, the `#EBF8FF` tint with a
+`#0064D9` bar, flyouts with a header, a "more" button for an overflowing rail
+and a 300 ms width transition. Its colors are Horizon's light theme; with
+`brightness: Brightness.dark` they are left to your `ColorScheme` and only the
+shapes and motion apply. To keep your own sizes, set the field alone:
+`DrawerRailTheme(design: DrawerRailDesign.v2)`.
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/wide-horizon.png"
+    alt="The example app with the v3 SAP Horizon design: a flat white side navigation beside the content, the selected link tinted pale blue with a blue bar on its leading edge"
+    width="720"
+  />
+</p>
+
+## Collapse button & modes
+
+`collapseButton:` picks the button in the header that collapses the drawer.
+Besides the classic chevron, four variants offer the **mode menu** —
+*Expanded*, *Collapsed*, *Expand on hover* — so one button does the job of
+two:
+
+| `collapseButton:` | What the user gets |
+| ----------------- | ------------------ |
+| `DrawerCollapseButton.toggle` (default) | The chevron: panel ↔ rail. |
+| `DrawerCollapseButton.menu` | One button that opens the mode menu, with the current mode checked. |
+| `DrawerCollapseButton.toggleWithContextMenu` | The chevron; a right-click, a long press, Shift+F10 or the context-menu key open the mode menu. |
+| `DrawerCollapseButton.toggleWithArrow` | The chevron, with a small arrow in its corner (shown on hover or focus) that opens the mode menu; a long press opens it too. |
+| `DrawerCollapseButton.none` | No button: collapse it yourself through the controller. |
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/modes.gif"
+    alt="The mode menu: the button opens Expanded, Collapsed and Expand on hover; picking Collapsed pins the rail, Expand on hover makes the rail open under the pointer, and Expanded pins the panel again"
+    width="480"
+  />
+</p>
+
+```dart
+DrawerRail(
+  controller: _controller,
+  entries: _entries,
+  collapseButton: DrawerCollapseButton.menu,
+);
+```
+
+The chosen mode lands in `controller.mode` — the value to persist — and
+`DrawerRailController(mode: ...)` restores it (see
+[Persisting state](#persisting-state)). Once a mode is set, it is what decides
+whether the rail opens on hover, and `DrawerRailTheme.railTrigger` no longer
+does. `showCollapseButton: false` still works, and is deprecated in favor of
+`DrawerCollapseButton.none`.
+
+## Shell bar (optional top bar)
+
+SAP's web apps put a bar across the top of the screen: a menu button that
+collapses the side navigation, the logo and the product's name, then a search
+field and the actions — notifications, help, the user, an app switcher.
+`DrawerRailShellBar` is that bar. It is a `PreferredSizeWidget`, so it goes in
+`Scaffold.appBar` **instead of** an `AppBar` — one bar, not two — and the
+drawer sits in a `Row` below it:
+
+<p align="center">
+  <img
+    src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/shell-bar.png"
+    alt="The shell bar across the top of the example app: a menu button over the rail, the logo, the title with a Demo tag, a search field, a notifications bell with a count, help, the user's avatar and an app switcher; the v3 SAP Horizon drawer below it, with a square corner"
+    width="720"
+  />
+</p>
+
+```dart
+Scaffold(
+  appBar: DrawerRailShellBar(
+    controller: _controller,
+    theme: _drawerTheme, // the drawer's, so the two share their colors
+    logo: Image.asset('assets/logo.png', height: 28),
+    title: const Text('My app'),
+    search: const TextField(
+      decoration: InputDecoration(isDense: true, hintText: 'Search'),
+    ),
+    actions: [
+      IconButton(
+        tooltip: 'Notifications',
+        icon: const Badge(label: Text('10'), child: Icon(Icons.notifications_none)),
+        onPressed: _openNotifications,
+      ),
+      const CircleAvatar(radius: 14),
+    ],
+  ),
+  body: Row(
+    children: [
+      DrawerRail(
+        controller: _controller,
+        theme: _drawerTheme,
+        entries: _entries,
+        collapseButton: DrawerCollapseButton.none, // the bar's button does it
+      ),
+      const Expanded(child: Content()),
+    ],
+  ),
+);
+```
+
+- **One collapse button.** The bar's menu button collapses and expands the
+  drawer, so give the drawer `collapseButton: DrawerCollapseButton.none`, and
+  move the logo out of its `headerBuilder` into the bar's `logo`. The menu
+  button takes the same shapes as the drawer's: `collapseButton:
+  DrawerCollapseButton.menu` (or `.toggleWithContextMenu`, `.toggleWithArrow`)
+  offers the mode menu from the bar.
+- **Everything is a slot.** `logo`, `title` (a `Text`, or a row with a "Trial"
+  tag beside it), `search` (any widget, up to `searchMaxWidth`, 400 by
+  default) and `actions` are yours to fill. Leave `controller` out for a bar
+  without a menu button.
+- **Colors follow the drawer.** The background is the drawer's
+  `backgroundColor`, the title and icons its `labelColor` — a navy rail gets a
+  navy bar. Override them with `backgroundColor` and `foregroundColor`; set
+  `height` (52 by default, SAP's), `padding`, or `shadow: []` for a flat bar.
+- **It adapts to its width.** The menu button is centered in a slot as wide as
+  the rail, so it sits right over the rail's icons. The gutters grow from 4 px
+  on a phone to 8 on a tablet and 16 on a desktop (`padding` overrides them).
+  Below `searchCollapseWidth` (600 by default) the search field folds into a
+  search button that opens it across the bar, with a back button and Escape
+  to close it, so the title keeps its room.
+- **Only where you want it.** It is optional and separate from the drawer: show
+  it on wide screens and keep your own `AppBar` on a phone, say, by picking
+  one or the other from `MediaQuery.sizeOf(context).width`.
+
+Under the bar, square the drawer's corner with `borderRadius: 0`; `v3` already
+does. With no header left in the drawer, `v2` and `v3` keep a little air above
+its search so it does not touch the bar; `v1` stays flush, as in 0.9.
+
 ## The controller
 
 `DrawerRailController` is a `ChangeNotifier`:
@@ -276,6 +571,8 @@ controller.select('payments');  // highlight an entry
 controller.clearSelection();
 controller.toggleGroup('services');
 controller.setGroupExpanded('services', true); // idempotent
+controller.toggleGroup('orders', ancestors: ['sales_area']); // accordion keeps them open
+controller.setMode(DrawerRailMode.expandOnHover); // what the mode menu calls
 controller.setHoverHold(true);  // keep a hover-opened drawer open for now
 controller.resetHoverState();   // drop a peek/auto-hide, keep `collapsed`
 ```
@@ -290,6 +587,7 @@ Reading state — the distinction matters once hover is involved:
 | Getter | Meaning |
 | ------ | ------- |
 | `collapsed` | The **pinned** state. This is the one to persist; hover never writes it. |
+| `mode` | The mode picked from the mode menu (`expanded`, `collapsed`, `expandOnHover`), or `null` until one is set. Persist it instead of `collapsed` when the drawer offers the menu. |
 | `railCollapsed` | What is **on screen right now**. Use it for layout that must line up with the drawer's real width. |
 | `hoverPeeking` | A collapsed rail is currently held open by the pointer. Transient. |
 | `hoverHidden` | An expanded panel is currently held shut by the pointer having left. Transient. |
@@ -327,12 +625,25 @@ controller.addListener(() {
 });
 ```
 
+With the mode menu, save the mode instead and hand it back on the next start:
+
+```dart
+final saved = prefs.getString('drawer_mode');
+final controller = DrawerRailController(
+  mode: DrawerRailMode.values.asNameMap()[saved], // null: no mode yet
+);
+controller.addListener(() {
+  final mode = controller.mode;
+  if (mode != null) prefs.setString('drawer_mode', mode.name);
+});
+```
+
 ## Theming — fully customizable
 
 <p align="center">
   <img
     src="https://raw.githubusercontent.com/Franklyn-R-Silva/drawer_rail/main/screenshots/theme.gif"
-    alt="Theming live: the app switches to dark mode and the drawer follows its ColorScheme, then a fully custom theme moves it to the right with a green accent, a group unfolds with a little overshoot, and the drawer collapses to a right-hand rail"
+    alt="Theming live: a fully custom theme moves the drawer to the right as an inverted black panel, the pointer runs over its items, the default theme comes back, and the v3 SAP Horizon design is picked from the example's switch"
     width="560"
   />
 </p>
@@ -347,6 +658,9 @@ DrawerRail(
   controller: _controller,
   entries: _entries,
   theme: const DrawerRailTheme(
+    // Design version (see "Design versions")
+    design: DrawerRailDesign.v2,
+
     // Sizing & layout
     expandedWidth: 320,
     railWidth: 72,
@@ -358,7 +672,12 @@ DrawerRail(
     contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     itemPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     groupChildIndent: 28,
+    iconSpacing: 16,
     position: DrawerRailPosition.left, // or .right
+    dynamicWidth: false,  // true: the panel narrows to its widest entry
+    wrapLabels: false,    // true: long labels wrap instead of an ellipsis
+    flyoutHeader: false,  // true: a rail flyout starts with its group's name
+    railOverflow: DrawerRailOverflow.scroll, // or .menu: a "more" button
 
     // Colors
     selectedColor: Color(0xFF6366F1),
@@ -367,6 +686,7 @@ DrawerRail(
     labelColor: Color(0xFF0F172A),
     sectionColor: Color(0xFF6366F1),
     badgeCountColor: Color(0xFFEF4444),
+    indicatorColor: Color(0xFF0064D9), // v3 selection bar, emphasized links
 
     // Hover feedback: shadow (default), highlight or none
     hoverEffect: DrawerHoverEffect.shadow,
@@ -399,6 +719,8 @@ DrawerRail(
     searchIcon: Icons.search_rounded,
     clearSearchIcon: Icons.close_rounded,
     groupTrailingIcon: Icons.keyboard_arrow_down_rounded,
+    modeIcon: Icons.view_sidebar_outlined,
+    overflowIcon: Icons.more_horiz_rounded,
 
     // Animation
     animationDuration: Duration(milliseconds: 240),
@@ -410,6 +732,19 @@ DrawerRail(
     pressedScale: 0.97,
     pressAnimationDuration: Duration(milliseconds: 140),
   ),
+);
+```
+
+For a denser drawer, the way SAP's compact density does it,
+`DrawerRailTheme.compact()` shrinks the rows, icons, paddings and rail, and
+keeps everything else from its `base`:
+
+```dart
+DrawerRail(
+  theme: DrawerRailTheme.compact(
+    base: DrawerRailTheme.version(DrawerRailDesign.v2),
+  ),
+  // ...
 );
 ```
 
@@ -466,6 +801,11 @@ change it. Defaults in parentheses.
 | `headerPadding` (`16, 12, 8, 8`) / `railHeaderPadding` (`12` above and below) | Padding around the header in the panel / in the rail. |
 | `searchPadding` (`16, 0, 16, 8`) | Padding around the search field. The field's own height comes from `searchDecoration`. |
 | `footerMaxHeight` (none) | The tallest the footer may grow. Taller footer content scrolls inside that height instead of taking room from the menu. |
+| `iconSpacing` (`16`) | The space between an item's icon and its label in the panel. |
+| `dynamicWidth` (`false`) | The panel narrows to its widest entry, with `expandedWidth` as the most it may take. Entries inside closed groups count too, so opening a group never widens the drawer. |
+| `wrapLabels` (`false`) | A label too long for its line wraps onto the next instead of ending in an ellipsis. |
+| `flyoutHeader` (`false`) | A group's flyout in the rail starts with the group's name, in bold. A group with its own `onTap` always gets it, as a link. |
+| `railOverflow` (`scroll`) | `menu` moves the entries the rail has no room for behind a "more" button at its bottom, opened as a flyout. |
 | `position` (`left`) | Which side the drawer sits on. Flips which edge is rounded **and** which way the default shadow falls. It does **not** reorder your `Row` — do that yourself. |
 
 #### Colors
@@ -483,6 +823,7 @@ change it. Defaults in parentheses.
 | `badgeTextColor` / `badgeCountColor` | Background of a `DrawerBadge.text` pill / a `DrawerBadge.count` pill. The text on it is the scheme's matching "on" color by default, and black or white, whichever reads, on a color of your own. |
 | `menuBackgroundColor` | Background of the flyout menu a group opens in the collapsed rail. |
 | `searchFillColor` | Fill of the built-in search field. Ignored if you pass your own `searchDecoration`. |
+| `indicatorColor` (`primary`) | The accent of the drawer's actions: the bar that marks the selected item in `v3`, and the label, icon and outline of an `emphasized` link. |
 | `shadow` | The drawer's own drop shadow. Defaults to a soft shadow on the outer edge; pass `[]` for a flat look. |
 
 #### Hover feedback (how an item reacts under the pointer)
@@ -527,7 +868,9 @@ change it. Defaults in parentheses.
 | `sectionUppercase` (`true`) | Uppercases section labels for display. Your string is untouched — search still matches the original. |
 | `collapseIcon` / `expandIcon` | The chrome toggle in each state. Flip them for a right-side drawer, or they point the wrong way. |
 | `searchIcon` / `clearSearchIcon` | Search field leading icon / the clear button that appears once you type. |
-| `groupTrailingIcon` | The chevron on a group header. It rotates 180° when the group opens. |
+| `groupTrailingIcon` | The chevron on a group header. It rotates 180° when the group opens (in `v3`, a quarter turn from pointing along the row). Also the arrow of `DrawerCollapseButton.toggleWithArrow`. |
+| `modeIcon` | The icon of `DrawerCollapseButton.menu`. |
+| `overflowIcon` | The rail's "more" button, with `railOverflow: menu`. |
 
 #### Motion
 
@@ -536,11 +879,15 @@ change it. Defaults in parentheses.
 | `animationDuration` (`240ms`) / `animationCurve` (`easeOutCubic`) | The panel ↔ rail width animation. |
 | `groupAnimationDuration` (`200ms`) / `groupAnimationCurve` (`easeOutCubic`) | The group unfold **and** its chevron rotation. Try `Curves.easeOutBack` for a little overshoot. |
 | `pressAnimationDuration` (`140ms`) | The press micro-scale. |
+| `design` (`v1`) | How the collapse moves, as well as how the drawer looks — see [Design versions](#design-versions-v1-v2-v3). |
 
-While the drawer animates its width, the content is laid out at the width it is
-heading *to* and anchored against the edge that does not move — the rail is
-revealed rather than squeezed, so nothing re-wraps, ellipsises or slides
-sideways on the way. With `position: right` that anchor flips with it.
+In `v1`, while the drawer animates its width, the content is laid out at the
+width it is heading *to* and anchored against the edge that does not move —
+the rail is revealed rather than squeezed, so nothing re-wraps, ellipsises or
+slides sideways on the way. With `position: right` that anchor flips with it.
+In `v2` and `v3` the panel instead eases into the rail's shape over the same
+duration and curve: every item morphs from a row into a rail button, its label
+fading out at full size rather than being squeezed.
 
 > **Reduce motion is automatic.** When the OS asks for reduced animations
 > (`MediaQuery.disableAnimations`), every duration above collapses to zero and
@@ -677,7 +1024,8 @@ Beyond the theme, `DrawerRail` itself exposes toggles and slots:
 | Field | Purpose |
 | ----- | ------- |
 | `showSearch` | Show/hide the built-in search. |
-| `showCollapseButton` | Show/hide the collapse/expand toggle. |
+| `collapseButton` | The collapse button and its mode menu — see [Collapse button & modes](#collapse-button--modes). Replaces the deprecated `showCollapseButton`. |
+| `footerEntries` | Entries pinned below the scrolling menu — see [Footer entries and actions](#footer-entries-and-actions). |
 | `showFooterDivider` | Draw a divider above the footer. |
 | `headerBuilder` / `footerBuilder` | Fully custom header/footer per state. |
 | `searchDecoration` | Replace the search field's `InputDecoration`. |
@@ -742,6 +1090,11 @@ DrawerRail(
     collapseTooltip: 'Recolher',
     searchTooltip: 'Buscar',
     clearSearchTooltip: 'Limpar busca',
+    modeTooltip: 'Menu lateral',          // the mode menu's button
+    modeExpanded: 'Expandido',
+    modeCollapsed: 'Recolhido',
+    modeExpandOnHover: 'Expandir ao passar o mouse',
+    moreTooltip: 'Mais',                  // the rail's "more" button
   ),
 );
 ```
@@ -755,8 +1108,9 @@ labels: const DrawerRailLabels().copyWith(noResults: 'Nada encontrado'),
 ```
 
 If the app already uses `flutter_localizations`, `DrawerRailLabels.fromMaterial`
-takes the search, clear and expand/collapse strings from `MaterialLocalizations`, in
-every language it ships. Material has no "no results" string, so pass your own:
+takes the search, clear, expand/collapse and "more" strings from
+`MaterialLocalizations`, in every language it ships. Material has no "no
+results" string or names for the modes, so pass your own:
 
 ```dart
 labels: DrawerRailLabels.fromMaterial(
@@ -772,12 +1126,14 @@ costs nothing and they can be asserted on directly in tests.
 
 Try it [in your browser](https://franklyn-r-silva.github.io/drawer_rail/), or
 run it yourself. A complete, runnable example lives in
-[`example/`](example/lib/main.dart): a
-header logo, a dark-mode footer toggle, badges, two groups, and switches that
-flip **Open on hover**, **Close on exit** and **Accordion groups** live, so you
-can feel the difference between click-driven and pointer-driven rather than
-guess at it. There is also a
-button that swaps to a fully custom right-side theme.
+[`example/`](example/lib/main.dart), in black and white so the drawer's own
+shapes stand out: a header logo, a dark-mode footer toggle, badges, nested
+groups and a group that navigates, footer entries with an emphasized "Quick
+create". Pick the design (**v1 classic**, **v2 fluid**, **v3 Horizon**) and the
+collapse button live, and flip **Open on hover**, **Close on exit**,
+**Accordion groups**, **Compact**, **Dynamic width**, **Wrap labels**,
+**Flyout titles**, **Shell bar** and **"More" in the rail**, so you can feel each option
+rather than guess at it. A button swaps to a fully custom right-side theme.
 
 ```bash
 cd example
@@ -787,7 +1143,9 @@ flutter run -d chrome   # hover behavior needs a pointer device
 ## FAQ
 
 **Does it work on phones and tablets?** Yes. Every item stays tappable in every
-mode; the hover behavior simply never fires without a pointer.
+mode; the hover behavior simply never fires without a pointer. Lay it out with
+[`DrawerRailLayout`](#phones-and-narrow-screens) so the panel opens over the
+page on a phone, and use `cozy: true` with `v3`.
 
 <p align="center">
   <img
@@ -806,8 +1164,21 @@ use Flutter's `NavigationDrawer` there.
 [Selection that follows the route](#selection-that-follows-the-route).
 
 **How do I remember whether it was collapsed?** Listen to the controller and
-save `controller.collapsed` — see [Persisting state](#persisting-state). Hover
-never writes it.
+save `controller.collapsed` — or `controller.mode` with the mode menu — see
+[Persisting state](#persisting-state). Hover never writes either.
+
+**Will updating change how my drawer looks?** No. The default design is `v1`,
+the drawer as it was; everything new is opt-in. Move to `v2` or `v3` when you
+choose to.
+
+**Can it look like SAP Fiori?** Yes: `DrawerRailTheme.version(DrawerRailDesign.v3)`
+gives you the Horizon web side navigation, `collapseButton:
+DrawerCollapseButton.menu` its mode menu, and `DrawerRailShellBar` the bar
+across the top. See [Design versions](#design-versions-v1-v2-v3) and
+[Shell bar](#shell-bar-optional-top-bar).
+
+**Will the shell bar give me two app bars?** No: it is the app bar. Put it in
+`Scaffold.appBar` where your `AppBar` was.
 
 **Can it sit on the right?** `DrawerRailTheme(position: DrawerRailPosition.right)`;
 reorder your `Row` to match.

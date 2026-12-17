@@ -2,6 +2,81 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## 0.10.0
+
+Everything new is opt-in: a drawer that sets none of it looks and moves as
+it did in 0.9.
+
+**API changes.** `DrawerLink.icon` and `DrawerGroup.icon` are now nullable,
+and `DrawerGroup.children` is a `List<DrawerItem>` (links *and* groups).
+Every call site keeps compiling; code that *reads* those fields may need a
+`!`, or a `case DrawerLink()` where it assumed a link.
+`DrawerRail.showCollapseButton` is deprecated in favor of `collapseButton`.
+
+- **New: design versions.** `DrawerRailTheme.design` picks one, each kept as
+  it shipped, and `DrawerRailTheme.version(...)` gives it its sizes and colors
+  too:
+  - `v1` — the drawer as it was, and still the default.
+  - `v2` — the same look in fluid motion. The panel eases into the rail's
+    shape instead of swapping: items narrow into rail buttons, labels fade
+    without being squeezed into an ellipsis, captions thin to dividers, and
+    the header and footer ease to their new height, so nothing below them
+    jumps. Flyouts slide out of the rail, the collapse chevron turns over,
+    and a badge's new count pops in.
+  - `v3` — SAP Fiori Horizon's web side navigation, measured from SAP's own
+    component: flat, 32 px rows, the selected item marked by a tint and a bar
+    on its leading edge, a chevron that points along the row while closed,
+    an arrow beside each group in the rail, a 300 ms width transition.
+- **New: one collapse button, with the mode menu.** `collapseButton:` takes
+  `DrawerCollapseButton.menu` (one button that opens the modes: expanded,
+  collapsed, expand on hover), `.toggleWithContextMenu` (the chevron, with the
+  modes on a right-click, a long press or Shift+F10), `.toggleWithArrow` (the
+  chevron, with a small arrow for the modes), `.toggle` or `.none`. The mode
+  lands in `DrawerRailController.mode`, the value to persist; build the
+  controller with `mode:` to restore it.
+- **New: `DrawerRailShellBar`**, an optional top bar after SAP's shell bar:
+  a menu button that collapses the drawer (in any `DrawerCollapseButton`
+  shape, mode menu included), then `logo`, `title`, `search` and `actions`
+  slots. It goes in `Scaffold.appBar` in place of an `AppBar`, and takes the
+  drawer's colors unless given its own.
+- **New: `DrawerRailLayout`**, for phones: from 600 px wide it is the usual
+  row, narrower the expanded panel opens over the page with a scrim (a tap,
+  or Escape in the drawer, closes it; Tab stays out of the page meanwhile)
+  instead of squeezing it.
+- **New: responsive shell bar.** Its menu button sits over the rail's icons,
+  its gutters grow with the screen, and below `searchCollapseWidth` the
+  search folds into a button that opens it across the bar.
+- **New: `cozy` for `v3`.** `DrawerRailTheme.version(DrawerRailDesign.v3,
+  cozy: true)` uses SAP's touch density, 44 px rows. And with no header,
+  `v2` and `v3` keep some air above the search instead of touching what is
+  above the drawer.
+- **New: nested groups**, up to three levels deep and more: inline in the
+  panel, as submenus of the flyout in the rail. Search reaches every level,
+  and an accordion keeps the groups a nested group is in open.
+- **New: groups that navigate.** `DrawerGroup(onTap: ...)` makes the group a
+  destination: its label opens it and selects it, its chevron alone expands
+  it, and its rail flyout gets a header that navigates.
+- **New: text-only items.** `icon` is optional; in the rail an item without
+  one shows its first letter.
+- **New: `footerEntries`**, pinned below the scrolling menu, drawn and
+  collapsed like the rest — settings, help, a "create" action.
+  `DrawerLink(emphasized: true)` draws one as an outlined action in
+  `DrawerRailTheme.indicatorColor`, like SAP's Quick Create.
+- **New theme options:** `DrawerRailTheme.compact()` (SAP's compact
+  density), `dynamicWidth` (the panel narrows to its widest entry),
+  `wrapLabels` (long labels wrap instead of being cut short), `flyoutHeader`
+  (a flyout starts with its group's name), `railOverflow:
+  DrawerRailOverflow.menu` (entries the rail has no room for move behind a
+  "more" button), `iconSpacing`, `indicatorColor`, `modeIcon` and
+  `overflowIcon`. New `DrawerRailLabels`: `modeTooltip`, `modeExpanded`,
+  `modeCollapsed`, `modeExpandOnHover` and `moreTooltip`.
+- **Fix: a rail button's tooltip sat on top of its own flyout.** It is
+  dismissed when the flyout opens and stays hidden while it is open; the
+  same goes for the mode button and its menu.
+- **Docs:** a banner in the style of the author's other packages; new
+  screenshots and GIFs of every design, the mode menu, nested groups, search
+  and theming, from a black-and-white example app.
+
 ## 0.9.1
 
 Bug fixes only; no API changes.

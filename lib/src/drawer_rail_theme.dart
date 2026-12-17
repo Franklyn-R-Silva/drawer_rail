@@ -45,6 +45,38 @@ enum DrawerActivationMode {
   hover,
 }
 
+/// The drawer's design, by version. Each one is kept as it shipped, so an
+/// app picks the one it wants and keeps it until it chooses to move on.
+enum DrawerRailDesign {
+  /// The drawer as it was up to 0.9: the panel and the rail swap at once
+  /// when it collapses or expands, while its width slides. The default.
+  v1,
+
+  /// The v1 look, in fluid motion: the panel eases into the rail's shape —
+  /// items narrowing into rail buttons, labels fading, captions thinning to
+  /// dividers, the header and footer easing to their new height — so nothing
+  /// jumps; flyouts slide out of the rail, the collapse chevron turns over,
+  /// and a badge's new count pops in.
+  v2,
+
+  /// The SAP Fiori Horizon web side navigation, with v2's motion: flat, with
+  /// a soft two-layer shadow, compact rows, a selected item
+  /// marked by a tint and a bar on its leading edge, and an arrow beside
+  /// each group in the rail. Start from [DrawerRailTheme.version] to get its
+  /// sizes and colors as well.
+  v3,
+}
+
+/// What the collapsed rail does with entries it has no room for.
+enum DrawerRailOverflow {
+  /// The rail scrolls, like the panel. The default.
+  scroll,
+
+  /// The entries that do not fit move into a "more" button at the bottom of
+  /// the rail, which opens them as a flyout.
+  menu,
+}
+
 /// Visual configuration for a [DrawerRail].
 ///
 /// Every field is optional. Any value left `null` falls back to a sensible
@@ -122,6 +154,15 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
     this.searchIcon = Icons.search_rounded,
     this.clearSearchIcon = Icons.close_rounded,
     this.groupTrailingIcon = Icons.keyboard_arrow_down_rounded,
+    this.modeIcon = Icons.view_sidebar_outlined,
+    this.overflowIcon = Icons.more_horiz_rounded,
+    this.wrapLabels = false,
+    this.dynamicWidth = false,
+    this.flyoutHeader = false,
+    this.railOverflow = DrawerRailOverflow.scroll,
+    this.design = DrawerRailDesign.v1,
+    this.indicatorColor,
+    this.iconSpacing = 16,
   });
 
   /// The width of the drawer when expanded. Defaults to `300`.
@@ -387,8 +428,59 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// The icon of the button that clears the search field.
   final IconData clearSearchIcon;
 
-  /// The trailing chevron of an expandable group in the expanded panel.
+  /// The trailing chevron of an expandable group in the expanded panel. Also
+  /// the arrow of `DrawerCollapseButton.toggleWithArrow`.
   final IconData groupTrailingIcon;
+
+  /// The icon of `DrawerCollapseButton.menu`, the button that opens the mode
+  /// menu. Defaults to [Icons.view_sidebar_outlined].
+  final IconData modeIcon;
+
+  /// The icon of the rail's "more" button (see [railOverflow]). Defaults to
+  /// [Icons.more_horiz_rounded].
+  final IconData overflowIcon;
+
+  /// Whether a label too long for its line wraps onto the next ones in the
+  /// expanded panel, instead of being cut short with an ellipsis. Defaults to
+  /// `false`.
+  final bool wrapLabels;
+
+  /// Whether the expanded panel narrows to its widest entry, treating
+  /// [expandedWidth] as the most it may take. Defaults to `false`, which
+  /// always uses [expandedWidth].
+  ///
+  /// Every entry counts, inside closed groups too, so opening a group never
+  /// widens the drawer. The header and footer do not: they are laid out at
+  /// whatever width the entries settle on.
+  final bool dynamicWidth;
+
+  /// Whether a group's flyout in the collapsed rail starts with the group's
+  /// own label, in bold, so the user sees which group they opened. Defaults
+  /// to `false`.
+  ///
+  /// A group with its own `onTap` always gets the header, since that is how
+  /// the rail navigates to it; the header is then a link.
+  final bool flyoutHeader;
+
+  /// What the collapsed rail does with entries it has no room for. Defaults
+  /// to [DrawerRailOverflow.scroll].
+  final DrawerRailOverflow railOverflow;
+
+  /// Which version of the drawer's design to draw. Defaults to
+  /// [DrawerRailDesign.v1], the drawer as it always was.
+  ///
+  /// This switches how the drawer draws and moves, not its sizes or colors;
+  /// [DrawerRailTheme.version] sets those to match as well.
+  final DrawerRailDesign design;
+
+  /// The accent of the drawer's actions: the bar that marks the selected item
+  /// in [DrawerRailDesign.v3], and the label and icon of an emphasized link
+  /// (`DrawerLink.emphasized`). Defaults to [ColorScheme.primary].
+  final Color? indicatorColor;
+
+  /// The space between an item's icon and its label in the expanded panel.
+  /// Defaults to `16`.
+  final double iconSpacing;
 
   /// A ready-made preset for pointer-driven apps: the rail expands when the
   /// mouse enters it and collapses again when the pointer leaves.
@@ -430,6 +522,122 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       hoverOpenDelay: openDelay,
       hoverCloseDelay: closeDelay,
       hoverAutoCollapseDelay: autoCollapseDelay,
+    );
+  }
+
+  /// A theme for [design] with that version's own sizes, colors and motion,
+  /// layered over [base]: what [base] sets for those is replaced, and the
+  /// rest of it is kept.
+  ///
+  /// v1 and v2 share the classic look, so they only set [design].
+  /// [DrawerRailDesign.v3] sets the measured SAP Horizon values — a 256 px
+  /// panel and 64 px rail, 32 px rows, 16 px icons, the selected item's
+  /// #EBF8FF tint and #0064D9 bar, a 300 ms width transition. Its colors are
+  /// Horizon's light theme; with [brightness] dark they are left to the
+  /// app's [ColorScheme], and only the shapes and motion apply.
+  ///
+  /// SAP measures v3 in its compact density, for a mouse. Pass [cozy] on a
+  /// touch screen for its cozy density instead: 44 px rows and rail buttons,
+  /// big enough for a finger.
+  ///
+  /// ```dart
+  /// DrawerRail(theme: DrawerRailTheme.version(DrawerRailDesign.v3), /* ... */);
+  /// ```
+  factory DrawerRailTheme.version(
+    DrawerRailDesign design, {
+    DrawerRailTheme base = const DrawerRailTheme(),
+    Brightness brightness = Brightness.light,
+    bool cozy = false,
+  }) {
+    if (design != DrawerRailDesign.v3) return base.copyWith(design: design);
+    const ink = Color(0xFF131E29);
+    const secondary = Color(0xFF556B82);
+    const shadow = Color(0x33223548);
+    final themed = base.copyWith(
+      design: design,
+      expandedWidth: 256,
+      railWidth: 64,
+      borderRadius: 0,
+      itemBorderRadius: 6,
+      animationDuration: const Duration(milliseconds: 300),
+      animationCurve: Curves.ease,
+      iconSize: 16,
+      railIconSize: 16,
+      railItemHeight: cozy ? 44 : 32,
+      iconSpacing: 8,
+      pressedScale: 1,
+      sectionUppercase: false,
+      contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      itemPadding:
+          EdgeInsets.symmetric(horizontal: 16, vertical: cozy ? 14 : 8),
+      // A child without an icon lines its label up with its parent's.
+      groupChildIndent: 24,
+      headerPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      railHeaderPadding: const EdgeInsets.symmetric(vertical: 8),
+      searchPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      hoverEffect: DrawerHoverEffect.highlight,
+      hoverHighlightColor: const Color(0x14223548),
+      flyoutHeader: true,
+      railOverflow: DrawerRailOverflow.menu,
+      shadow: const [
+        BoxShadow(color: shadow, blurRadius: 2),
+        BoxShadow(color: shadow, blurRadius: 4, offset: Offset(0, 2)),
+      ],
+      labelTextStyle: const TextStyle(
+        fontSize: 14,
+        height: 16 / 14,
+        fontWeight: FontWeight.w600,
+      ),
+      sectionTextStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: brightness == Brightness.light ? secondary : null,
+      ),
+    );
+    if (brightness == Brightness.dark) return themed;
+    return themed.copyWith(
+      backgroundColor: Colors.white,
+      selectedColor: const Color(0xFFEBF8FF),
+      onSelectedColor: ink,
+      iconColor: ink,
+      labelColor: ink,
+      sectionColor: secondary,
+      mutedColor: secondary,
+      dividerColor: const Color(0xFFD9D9D9),
+      menuBackgroundColor: Colors.white,
+      searchFillColor: const Color(0xFFF5F6F7),
+      focusColor: const Color(0x1F0032A5),
+      indicatorColor: const Color(0xFF0064D9),
+    );
+  }
+
+  /// A denser preset — smaller items, paddings and rail — for desktop apps
+  /// with long menus, in the spirit of SAP's compact density.
+  ///
+  /// The sizes it sets override the same ones in [base]; everything else in
+  /// [base] is kept.
+  ///
+  /// ```dart
+  /// DrawerRail(theme: DrawerRailTheme.compact(), /* ... */);
+  /// ```
+  factory DrawerRailTheme.compact({
+    DrawerRailTheme base = const DrawerRailTheme(),
+  }) {
+    return base.copyWith(
+      railWidth: 64,
+      railItemHeight: 36,
+      iconSize: 18,
+      railIconSize: 20,
+      itemBorderRadius: 10,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      itemPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      groupChildIndent: 20,
+      headerPadding: const EdgeInsets.fromLTRB(12, 8, 6, 6),
+      railHeaderPadding: const EdgeInsets.symmetric(vertical: 8),
+      searchPadding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      labelTextStyle:
+          (base.labelTextStyle ?? const TextStyle(fontWeight: FontWeight.w600))
+              .copyWith(fontSize: 13),
     );
   }
 
@@ -500,6 +708,15 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
     IconData? searchIcon,
     IconData? clearSearchIcon,
     IconData? groupTrailingIcon,
+    IconData? modeIcon,
+    IconData? overflowIcon,
+    bool? wrapLabels,
+    bool? dynamicWidth,
+    bool? flyoutHeader,
+    DrawerRailOverflow? railOverflow,
+    DrawerRailDesign? design,
+    Color? indicatorColor,
+    double? iconSpacing,
   }) {
     return DrawerRailTheme(
       expandedWidth: expandedWidth ?? this.expandedWidth,
@@ -567,6 +784,15 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       searchIcon: searchIcon ?? this.searchIcon,
       clearSearchIcon: clearSearchIcon ?? this.clearSearchIcon,
       groupTrailingIcon: groupTrailingIcon ?? this.groupTrailingIcon,
+      modeIcon: modeIcon ?? this.modeIcon,
+      overflowIcon: overflowIcon ?? this.overflowIcon,
+      wrapLabels: wrapLabels ?? this.wrapLabels,
+      dynamicWidth: dynamicWidth ?? this.dynamicWidth,
+      flyoutHeader: flyoutHeader ?? this.flyoutHeader,
+      railOverflow: railOverflow ?? this.railOverflow,
+      design: design ?? this.design,
+      indicatorColor: indicatorColor ?? this.indicatorColor,
+      iconSpacing: iconSpacing ?? this.iconSpacing,
     );
   }
 
@@ -673,6 +899,16 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       searchIcon: near.searchIcon,
       clearSearchIcon: near.clearSearchIcon,
       groupTrailingIcon: near.groupTrailingIcon,
+      modeIcon: near.modeIcon,
+      overflowIcon: near.overflowIcon,
+      wrapLabels: near.wrapLabels,
+      dynamicWidth: near.dynamicWidth,
+      flyoutHeader: near.flyoutHeader,
+      railOverflow: near.railOverflow,
+      design: near.design,
+      indicatorColor:
+          lerpIfSet(indicatorColor, other.indicatorColor, Color.lerp),
+      iconSpacing: lerpDouble(iconSpacing, other.iconSpacing, t)!,
     );
   }
 
@@ -782,6 +1018,15 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       searchIcon: searchIcon,
       clearSearchIcon: clearSearchIcon,
       groupTrailingIcon: groupTrailingIcon,
+      modeIcon: modeIcon,
+      overflowIcon: overflowIcon,
+      wrapLabels: wrapLabels,
+      dynamicWidth: dynamicWidth,
+      flyoutHeader: flyoutHeader,
+      railOverflow: railOverflow,
+      design: design,
+      indicatorColor: indicatorColor ?? scheme.primary,
+      iconSpacing: iconSpacing,
       shadow: shadow ??
           [
             BoxShadow(
@@ -864,6 +1109,15 @@ class ResolvedDrawerRailTheme {
     required this.searchIcon,
     required this.clearSearchIcon,
     required this.groupTrailingIcon,
+    required this.modeIcon,
+    required this.overflowIcon,
+    required this.wrapLabels,
+    required this.dynamicWidth,
+    required this.flyoutHeader,
+    required this.railOverflow,
+    required this.design,
+    required this.indicatorColor,
+    required this.iconSpacing,
     required this.shadow,
   });
 
@@ -1058,6 +1312,49 @@ class ResolvedDrawerRailTheme {
 
   /// See [DrawerRailTheme.groupTrailingIcon].
   final IconData groupTrailingIcon;
+
+  /// See [DrawerRailTheme.modeIcon].
+  final IconData modeIcon;
+
+  /// See [DrawerRailTheme.overflowIcon].
+  final IconData overflowIcon;
+
+  /// See [DrawerRailTheme.wrapLabels].
+  final bool wrapLabels;
+
+  /// See [DrawerRailTheme.dynamicWidth].
+  final bool dynamicWidth;
+
+  /// See [DrawerRailTheme.flyoutHeader].
+  final bool flyoutHeader;
+
+  /// See [DrawerRailTheme.railOverflow].
+  final DrawerRailOverflow railOverflow;
+
+  /// See [DrawerRailTheme.design].
+  final DrawerRailDesign design;
+
+  /// See [DrawerRailTheme.indicatorColor].
+  final Color indicatorColor;
+
+  /// See [DrawerRailTheme.iconSpacing].
+  final double iconSpacing;
+
+  /// Whether this is the SAP Horizon design, [DrawerRailDesign.v3].
+  bool get horizon => design == DrawerRailDesign.v3;
+
+  /// A rail button's inset across its slot in the rail. Horizon's buttons
+  /// fill the slot.
+  double get railInset => horizon ? 0 : 10;
+
+  /// A rail button's margin above and below it.
+  double get railGap => horizon ? 2 : 3;
+
+  /// The space below each item in the panel.
+  double get itemGap => horizon ? 4 : 2;
+
+  /// Whether the drawer moves the v2 way, easing between its shapes.
+  bool get fluid => design != DrawerRailDesign.v1;
 
   /// The resolved drawer shadow.
   final List<BoxShadow> shadow;

@@ -1,5 +1,20 @@
 import 'package:flutter/foundation.dart';
 
+/// How the drawer opens, as the user picks it from the drawer's mode menu
+/// (see `DrawerRail.collapseButton`).
+enum DrawerRailMode {
+  /// The full panel, pinned open. The pointer does nothing.
+  expanded,
+
+  /// The icon rail, pinned shut. The pointer does nothing; the collapse button
+  /// opens it.
+  collapsed,
+
+  /// The icon rail, which opens while the pointer is over it and closes again
+  /// once it leaves.
+  expandOnHover,
+}
+
 /// Holds and mutates the runtime state of a [DrawerRail]: whether it is
 /// collapsed to the rail, which entry is currently selected, and which groups
 /// are expanded.
@@ -26,24 +41,32 @@ class DrawerRailController extends ChangeNotifier {
   /// pre-selects an entry by its [DrawerLink.id]. Groups listed in
   /// [initiallyExpanded] start open. With [accordion] on, opening a group
   /// closes the one that was open.
+  ///
+  /// A [mode] — typically the one the user picked last time, read back from
+  /// storage — overrides [collapsed], and from then on decides whether the
+  /// rail opens on hover too (see [mode]).
   DrawerRailController({
     bool collapsed = false,
+    DrawerRailMode? mode,
     String? selectedId,
     Set<String>? initiallyExpanded,
     this.accordion = false,
-  })  : assert(
-          !accordion || (initiallyExpanded?.length ?? 0) <= 1,
-          'an accordion starts with at most one group open',
-        ),
-        _collapsed = collapsed,
+  })  : _collapsed = mode == null ? collapsed : mode != DrawerRailMode.expanded,
+        _expandOnHover =
+            mode == null ? null : mode == DrawerRailMode.expandOnHover,
         _selectedId = selectedId,
         _expandedGroups = {...?initiallyExpanded};
 
   /// Whether at most one group is open at a time: expanding a group — by
-  /// click, by hover or from code — collapses every other one.
+  /// click, by hover or from code — collapses every other one, except the
+  /// groups it is nested in.
   final bool accordion;
 
   bool _collapsed;
+
+  /// Whether a collapsed rail opens on hover, once a [mode] has been set;
+  /// `null` until then, leaving it to `DrawerRailTheme.railTrigger`.
+  bool? _expandOnHover;
   bool _hoverPeeking = false;
   bool _hoverHidden = false;
   bool _hoverHeld = false;
@@ -89,6 +112,50 @@ class DrawerRailController extends ChangeNotifier {
   /// This is the value to use for layout that must line up with the drawer's
   /// real width.
   bool get railCollapsed => _hoverHidden || (_collapsed && !_hoverPeeking);
+
+  /// The mode the drawer is in, or `null` while no mode has been set — by the
+  /// constructor, by [setMode], or by the user from the drawer's mode menu.
+  ///
+  /// Once set, it is what decides whether the collapsed rail opens on hover
+  /// ([DrawerRailMode.expandOnHover]), and `DrawerRailTheme.railTrigger` no
+  /// longer does. It follows [collapsed]: expanding a drawer in
+  /// [DrawerRailMode.expandOnHover] reports [DrawerRailMode.expanded], and
+  /// collapsing it again returns to [DrawerRailMode.expandOnHover].
+  ///
+  /// This is the value to persist when the drawer offers the mode menu.
+  DrawerRailMode? get mode {
+    final hover = _expandOnHover;
+    if (hover == null) return null;
+    if (!_collapsed) return DrawerRailMode.expanded;
+    return hover ? DrawerRailMode.expandOnHover : DrawerRailMode.collapsed;
+  }
+
+  /// Switches to [mode], pinning the collapsed state it implies and dropping
+  /// any hover peek or auto-hide in flight, as [setCollapsed] does.
+  ///
+  /// [DrawerRailMode.expanded] keeps the rail mode the drawer had, so that
+  /// collapsing it again goes back to the rail the user last chose. Before
+  /// any mode was set, that is [expandOnHoverByDefault]: whether the rail
+  /// opened on hover until now, by the theme's `railTrigger`.
+  void setMode(DrawerRailMode mode, {bool expandOnHoverByDefault = false}) {
+    final hover = switch (mode) {
+      DrawerRailMode.expanded => _expandOnHover ?? expandOnHoverByDefault,
+      DrawerRailMode.collapsed => false,
+      DrawerRailMode.expandOnHover => true,
+    };
+    final collapsed = mode != DrawerRailMode.expanded;
+    if (_expandOnHover == hover &&
+        _collapsed == collapsed &&
+        !_hoverPeeking &&
+        !_hoverHidden) {
+      return;
+    }
+    _expandOnHover = hover;
+    _collapsed = collapsed;
+    _hoverPeeking = false;
+    _hoverHidden = false;
+    notifyListeners();
+  }
 
   /// The id of the currently selected [DrawerLink], or `null` if none.
   String? get selectedId => _selectedId;
@@ -181,16 +248,23 @@ class DrawerRailController extends ChangeNotifier {
   bool isGroupExpanded(String id) => _expandedGroups.contains(id);
 
   /// Expands or collapses the group with [id].
-  void toggleGroup(String id) {
+  ///
+  /// [ancestors] are the groups [id] is nested in, which an [accordion] keeps
+  /// open while it closes the rest.
+  void toggleGroup(String id, {Iterable<String> ancestors = const []}) {
     if (!_expandedGroups.remove(id)) {
-      _expandGroup(id);
+      _expandGroup(id, ancestors);
     }
     notifyListeners();
   }
 
-  /// Opens [id] — after closing every other group, in an [accordion].
-  void _expandGroup(String id) {
-    if (accordion) _expandedGroups.clear();
+  /// Opens [id] — after closing every other group but its [ancestors], in an
+  /// [accordion].
+  void _expandGroup(String id, Iterable<String> ancestors) {
+    if (accordion) {
+      final keep = ancestors.toSet();
+      _expandedGroups.removeWhere((g) => !keep.contains(g));
+    }
     _expandedGroups.add(id);
   }
 
@@ -221,11 +295,16 @@ class DrawerRailController extends ChangeNotifier {
   /// is already in that state.
   ///
   /// Unlike [toggleGroup] this is idempotent, which is what hover needs: moving
-  /// the pointer onto an already-open group must not close it.
-  void setGroupExpanded(String id, bool expanded) {
+  /// the pointer onto an already-open group must not close it. [ancestors]
+  /// works as it does there.
+  void setGroupExpanded(
+    String id,
+    bool expanded, {
+    Iterable<String> ancestors = const [],
+  }) {
     if (expanded == _expandedGroups.contains(id)) return;
     if (expanded) {
-      _expandGroup(id);
+      _expandGroup(id, ancestors);
     } else {
       _expandedGroups.remove(id);
     }
