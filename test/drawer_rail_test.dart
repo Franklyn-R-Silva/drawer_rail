@@ -577,6 +577,25 @@ void main() {
       return lifts.any((o) => o.opacity > 0);
     }
 
+    Future<void> hoverHome(WidgetTester tester) async {
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: tester.getCenter(find.text('Home')));
+      addTearDown(gesture.removePointer);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hoverEffect.shadow lifts a hovered item, and only then',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrap(DrawerRail(controller: controller, entries: entries())),
+      );
+      await tester.pumpAndSettle();
+      expect(anyPressCardHasShadow(tester), isFalse);
+
+      await hoverHome(tester);
+      expect(anyPressCardHasShadow(tester), isTrue);
+    });
+
     testWidgets('hoverEffect.none never paints a hover shadow', (tester) async {
       await tester.pumpWidget(
         _wrap(
@@ -588,6 +607,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await hoverHome(tester);
 
       expect(anyPressCardHasShadow(tester), isFalse);
     });
@@ -606,6 +626,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await hoverHome(tester);
 
       expect(anyPressCardHasShadow(tester), isFalse);
     });

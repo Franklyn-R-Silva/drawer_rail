@@ -1570,6 +1570,52 @@ void main() {
         expect(tester.getSize(find.byType(DrawerRail)).width, 76);
       });
 
+      for (final rtl in [false, true]) {
+        testWidgets(
+            'wide, a peek opens over the page on the right too '
+            '(rtl: $rtl)', (tester) async {
+          tester.view.physicalSize = const Size(1000, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final c = DrawerRailController(collapsed: true);
+          addTearDown(c.dispose);
+          await tester.pumpWidget(
+            _wrap(
+              Directionality(
+                textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                child: DrawerRailLayout(
+                  drawer: DrawerRail(
+                    controller: c,
+                    theme: DrawerRailTheme.hoverAdaptive(
+                      base: const DrawerRailTheme(
+                        position: DrawerRailPosition.right,
+                      ),
+                    ),
+                    entries: [_link('Home', icon: Icons.home)],
+                  ),
+                  body: const SizedBox.expand(key: Key('body')),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          Rect page() => tester.getRect(find.byKey(const Key('body')));
+          Rect drawer() => tester.getRect(find.byType(DrawerRail));
+          // A Row puts the drawer at its end: the right, or the left in RTL.
+          final onRight = !rtl;
+          expect(page().width, 1000 - 76);
+          expect(drawer().left, onRight ? 1000 - 76 : 0);
+
+          await _hover(tester, find.byIcon(Icons.home));
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pumpAndSettle();
+          expect(c.hoverPeeking, isTrue);
+          expect(page().width, 1000 - 76, reason: 'the page stays put');
+          expect(drawer().width, 300);
+          expect(drawer().left, onRight ? 1000 - 300 : 0);
+        });
+      }
+
       testWidgets('wide, a panel hover hid comes back over the page',
           (tester) async {
         tester.view.physicalSize = const Size(1000, 800);
