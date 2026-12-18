@@ -2594,12 +2594,6 @@ class _ModeButtonState extends State<_ModeButton> {
   }
 
   @override
-  void didUpdateWidget(_ModeButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncBrowserMenu();
-  }
-
-  @override
   void dispose() {
     // An unmounted region never sees the pointer leave.
     _hovered = _focused = false;
