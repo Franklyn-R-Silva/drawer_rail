@@ -1043,8 +1043,8 @@ change it. Defaults in parentheses.
 | Field | What it changes |
 | ----- | --------------- |
 | `backgroundColor` (`surface`) | The drawer surface. Also used as the opaque backing behind a lifted item, so hover shadows read as elevation instead of haze. |
-| `selectedColor` (`primary`) | Fill of the selected pill, and a text badge's dot in the rail (`indicatorColor` in `v3`). |
-| `onSelectedColor` (`onPrimary`) | Icon and label color *on top of* the selected pill, and a text badge's dot on the selected rail item. |
+| `selectedColor` (`primary`; `secondaryContainer` in `v3`) | Fill of the selected pill, and a text badge's dot in the rail (`indicatorColor` in `v3`). |
+| `onSelectedColor` (`onPrimary`; `onSecondaryContainer` in `v3`) | Icon and label color *on top of* the selected pill, and a text badge's dot on the selected rail item. |
 | `iconColor` / `labelColor` (`onSurface`) | Unselected icon / label color — in the panel, the rail *and* the flyouts. Overridden by the error color on `danger: true` links. |
 | `mutedColor` (`onSurfaceVariant`) | Secondary chrome: the collapse/expand, mode and search buttons, the search field's icon, hint and clear button, group chevrons, the "no results" message. |
 | `dividerColor` (ambient) | The divider above the footer and the section dividers in the rail, and the outline of an `emphasized` link (a neutral grey when unset). |

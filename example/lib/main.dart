@@ -625,8 +625,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       toggle(
                         'Dynamic width',
-                        'The panel narrows to its widest entry. With hover '
-                            'on, see it once the pointer is on the drawer.',
+                        'The panel narrows to its widest entry.',
                         _dynamicWidth,
                         (v) => setState(() => _dynamicWidth = v),
                       ),
