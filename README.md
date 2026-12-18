@@ -131,7 +131,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.10.1
+  drawer_rail: ^0.11.0
 ```
 
 Or let pub add it for you:
@@ -1077,7 +1077,7 @@ change it. Defaults in parentheses.
 | Field | What it turns on |
 | ----- | ---------------- |
 | `railTrigger` (`click`) | Set to `hover` and the collapsed rail **expands when the pointer enters it** and collapses again when it leaves. A temporary peek — it never writes `controller.collapsed`. Once `controller.mode` is set, the mode decides instead — see [The modes](#the-modes). |
-| `groupTrigger` (`click`) | Set to `hover` and groups open under the pointer: inline in the panel, as a flyout in the rail. Flyouts open *beside* the rail, so the buttons below stay reachable, and only one is ever open at a time. |
+| `groupTrigger` (`click`) | Set to `hover` and groups open under the pointer: inline in the panel, as a flyout in the rail. Inline groups hover opened stay open until the pointer leaves the drawer, so nothing slides under it. Flyouts open *beside* the rail, so the buttons below stay reachable, and only one is ever open at a time. |
 | `linkTrigger` (`click`) | Set to `hover` and resting on a link **runs its `onTap`** — navigation included. See the warning below. |
 | `railAutoCollapse` (`false`) | Only with `railTrigger: hover`. Also closes a drawer the user left **expanded** when the pointer leaves, making hover fully symmetric. Off by default because it takes away a panel someone deliberately pinned. |
 | `hoverOpenDelay` (`120ms`) | How long the pointer must rest before a hover-open fires. Raise it if the drawer feels twitchy. |

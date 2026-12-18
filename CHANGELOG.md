@@ -2,18 +2,28 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
-## Unreleased
+## 0.11.0
 
-Hover, smoothed out: found by sweeping the pointer over the live demo.
+Hover, smoothed out: found by sweeping the pointer over the live demo. A
+minor version, because two controller getters now report a peek
+differently.
 
+- **Changed: a panel `railAutoCollapse` hid, back under the pointer, is a
+  peek.** While it shows, `hoverHidden` stays `true` and `hoverPeeking` is
+  `true`; `railCollapsed` reports `false`, as before. A page sized from
+  `collapsed || hoverHidden` stays put through it, as `DrawerRailLayout`'s
+  now does.
+- **Changed: at desktop width `DrawerRailLayout` draws the drawer over the
+  page**, so a peek can open over it (below). The drawer's shadow now falls
+  on the page's edge even where the page is opaque.
 - **Fixed: every row the pointer crossed flashed grey** (`hoverEffect:
-  shadow`, the default, so `v1` and `v2`): its fill eased from transparent
-  *black* into the surface. It now fades the surface itself in.
+  shadow`, the default, so `v1` and `v2`): the lift's shadow showed through
+  its half-faded fill. The lift now fades in and out as one opaque layer.
 - **Fixed: at desktop width every hover peek pushed the whole page aside.**
-  `DrawerRailLayout` now lets a peek — and a panel `railAutoCollapse` hid,
-  coming back under the pointer — open **over** the page; the page moves
-  only when the drawer is pinned open or collapsed. In a plain `Row` it
-  still reflows, so the README now points hover apps to the layout.
+  With `DrawerRailLayout`, a peek — and a hidden panel coming back under the
+  pointer — opens **over** the page; the page moves only when the drawer is
+  pinned open or collapsed. In a plain `Row` it still reflows, so the README
+  now points hover apps to the layout.
 - **Fixed: sweeping the pointer down inline groups (`groupTrigger: hover`)
   cascaded.** A group closing behind the pointer pulled the rows below it
   up, and the still pointer opened whatever slid under it. Groups hover
@@ -28,10 +38,6 @@ Hover, smoothed out: found by sweeping the pointer over the live demo.
 - **Known:** pinning a peek open (the mode menu's *Expanded* while the rail
   peeks, or `setCollapsed(false)`) moves the page beside the panel in one
   frame rather than easing it there.
-- **Changed:** while a panel hover hid is back under the pointer,
-  `hoverHidden` stays `true` and `hoverPeeking` is `true` (it is a peek over
-  the hidden panel); `railCollapsed` reports `false`, as before. A page
-  sized from `collapsed || hoverHidden` stays put through it.
 
 ## 0.10.1
 
