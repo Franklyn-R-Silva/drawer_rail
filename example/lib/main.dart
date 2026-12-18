@@ -221,6 +221,14 @@ class _HomePageState extends State<HomePage> {
         _ => false,
       },
     );
+    // Horizon marks the selected item with a bar in indicatorColor: on the
+    // custom theme's white pill the white bar vanished, so give it a tint.
+    if (_customRight && _design == DrawerRailDesign.v3) {
+      theme = theme.copyWith(
+        selectedColor: const Color(0x33FFFFFF),
+        onSelectedColor: Colors.white,
+      );
+    }
     if (_compact) theme = DrawerRailTheme.compact(base: theme);
     final motion = _motions[_motion];
     if (motion != null) {
@@ -290,9 +298,16 @@ class _HomePageState extends State<HomePage> {
           children: [
             _page('it_consulting', 'IT Consulting',
                 icon: Icons.computer_rounded),
-            // Long enough to show what "Wrap labels" does.
-            _page('cloud', 'Cloud solutions and managed hosting',
-                icon: Icons.cloud_outlined),
+            // Long enough to show what "Wrap labels" does; but the panel is
+            // never narrower than its widest label, so short for "Dynamic
+            // width".
+            _page(
+              'cloud',
+              _dynamicWidth
+                  ? 'Cloud Solutions'
+                  : 'Cloud solutions and managed hosting',
+              icon: Icons.cloud_outlined,
+            ),
             _page('mobile', 'Mobile Apps', icon: Icons.phone_android_rounded),
           ],
         ),

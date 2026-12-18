@@ -221,9 +221,9 @@ class _DrawerRailShellBarState extends State<DrawerRailShellBar> {
         : width < 1024
             ? 8.0
             : 16.0;
-    // Over the rail, on whichever side of the screen the drawer is.
-    final menuAtStart = (theme.position == DrawerRailPosition.right) ==
-        (Directionality.of(context) == TextDirection.rtl);
+    // Over the rail: at the start, as DrawerRailLayout and a Row put the
+    // drawer, unless it is on the right.
+    final menuAtStart = theme.position != DrawerRailPosition.right;
     final padding = widget.padding ??
         EdgeInsetsDirectional.only(
           start: hasMenu && menuAtStart ? 0 : gutter,

@@ -21,8 +21,8 @@ Bug fixes for 0.10.0, found by testing the live demo.
   `selectedColor`.
 - **Fixed: `DrawerRailTheme.compact()` made `v3` bigger.** It now never grows
   a size its base already has smaller.
-- **Fixed: the shell bar's menu button stayed on the left** over a drawer on
-  the right; it now sits over the rail on either side.
+- **Fixed: the shell bar's menu button stayed at the start** over a drawer on
+  the right; it now sits over the rail on either side, right to left too.
 - **Fixed: an overshooting `groupAnimationCurve`** (`Curves.easeOutBack`)
   failed an assert in debug builds when a `v2`/`v3` flyout opened, and a
   bouncing `animationCurve` (`Curves.elasticOut`) flickered between the rail

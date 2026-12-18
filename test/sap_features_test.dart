@@ -1206,6 +1206,38 @@ void main() {
       );
     });
 
+    testWidgets('right to left, its menu button sits over the rail',
+        (tester) async {
+      final c = DrawerRailController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              appBar: DrawerRailShellBar(
+                controller: c,
+                title: const Text('My app'),
+              ),
+              body: DrawerRailLayout(
+                drawer: DrawerRail(
+                  controller: c,
+                  entries: [_link('Home', icon: Icons.home)],
+                  collapseButton: DrawerCollapseButton.none,
+                ),
+                body: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final drawer = tester.getRect(find.byType(DrawerRail));
+      final menu = tester.getCenter(find.byTooltip('Collapse'));
+      expect(drawer.left, greaterThan(0), reason: 'the start is the right');
+      expect(menu.dx, greaterThan(drawer.left));
+    });
+
     testWidgets("it takes the drawer's colors", (tester) async {
       await pumpShell(
         tester,
