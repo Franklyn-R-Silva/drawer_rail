@@ -2,6 +2,42 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## 0.10.1
+
+Bug fixes for 0.10.0, found by testing the live demo.
+
+- **Fixed: a right-click on the collapse button on the web.** The browser's
+  own context menu opened over the mode menu. `toggleWithContextMenu` and
+  `toggleWithArrow` now turn it off while the pointer is over the button or
+  the button has focus, and back on as soon as it leaves; an app that turned
+  it off itself keeps it off.
+- **Fixed: a nested group's submenu in a hover-opened rail flyout closed
+  under the pointer**, taking the flyout with it.
+- **Fixed: turning `railAutoCollapse` off left a panel it had hidden
+  hidden**, until the pointer came back to the drawer.
+- **Fixed: `v3` in dark mode** drew its selection bar in the same color as
+  the selected item, and a hover tint that did not show on a dark surface.
+  The selected item now takes `secondaryContainer` when the app sets no
+  `selectedColor`.
+- **Fixed: `DrawerRailTheme.compact()` made `v3` bigger.** It now never grows
+  a size its base already has smaller.
+- **Fixed: the shell bar's menu button stayed at the start** over a drawer on
+  the right; it now sits over the rail on either side, right to left too.
+- **Fixed: an overshooting `groupAnimationCurve`** (`Curves.easeOutBack`)
+  failed an assert in debug builds when a `v2`/`v3` flyout opened, and a
+  bouncing `animationCurve` (`Curves.elasticOut`) flickered between the rail
+  and the panel while collapsing.
+- **Docs:** a "Which option do I want?" table, a new "Collapse animations"
+  section with ready-made presets, fuller sections on the design versions,
+  the collapse button and its modes, accordion groups, rail overflow, hover,
+  the shell bar and phones, and corrections where the README had drifted
+  from the code.
+- **Demo:** collapse-animation presets (try "Slow" to see `v1` and `v2`
+  apart), "Close on exit" off at first so the switches show their effect,
+  `v3` no longer hides what the "Flyout titles" and "More" switches do, a
+  label long enough for "Wrap labels", and the hover switches take the rail
+  back from a mode picked in the mode menu.
+
 ## 0.10.0
 
 Everything new is opt-in: a drawer that sets none of it looks and moves as

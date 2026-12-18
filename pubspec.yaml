@@ -3,7 +3,7 @@ description: >-
   A collapsible side navigation with a full panel and an icon rail: search,
   badges, nested groups, flyouts, a mode menu and three designs, SAP Horizon
   included.
-version: 0.10.0
+version: 0.10.1
 homepage: https://devfrs.com
 repository: https://github.com/Franklyn-R-Silva/drawer_rail
 issue_tracker: https://github.com/Franklyn-R-Silva/drawer_rail/issues
