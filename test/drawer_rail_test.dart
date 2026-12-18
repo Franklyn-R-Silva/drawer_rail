@@ -551,28 +551,50 @@ void main() {
 
     // The unhovered card must never paint a shadow, whichever effect is set —
     // this guards against a shadow bleeding through as a colored haze.
-    // AnimatedPressCard fades its hover decoration in, so that decoration lives
-    // on an AnimatedContainer; matching a plain Container here would find only
-    // the inner padding box and pass vacuously.
+    // AnimatedPressCard fades its lift, a surface with its shadow, in and out
+    // as one AnimatedOpacity: the shadow paints while that is above 0.
     bool anyPressCardHasShadow(WidgetTester tester) {
-      final containers = find.descendant(
-        of: find.byType(AnimatedPressCard),
-        matching: find.byType(AnimatedContainer),
-      );
+      final lifts = tester
+          .widgetList<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(AnimatedPressCard),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .where(
+            (o) => switch (o.child) {
+              DecoratedBox(decoration: BoxDecoration(:final boxShadow?)) =>
+                boxShadow.isNotEmpty,
+              _ => false,
+            },
+          );
       expect(
-        containers,
-        findsWidgets,
-        reason: 'no AnimatedContainer under AnimatedPressCard — the check '
-            'would be vacuously true',
+        lifts,
+        isNotEmpty,
+        reason: 'no lift under AnimatedPressCard — the check would be '
+            'vacuously true',
       );
-      for (final c in tester.widgetList<AnimatedContainer>(containers)) {
-        final deco = c.decoration;
-        if (deco is BoxDecoration && (deco.boxShadow?.isNotEmpty ?? false)) {
-          return true;
-        }
-      }
-      return false;
+      return lifts.any((o) => o.opacity > 0);
     }
+
+    Future<void> hoverHome(WidgetTester tester) async {
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: tester.getCenter(find.text('Home')));
+      addTearDown(gesture.removePointer);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hoverEffect.shadow lifts a hovered item, and only then',
+        (tester) async {
+      await tester.pumpWidget(
+        _wrap(DrawerRail(controller: controller, entries: entries())),
+      );
+      await tester.pumpAndSettle();
+      expect(anyPressCardHasShadow(tester), isFalse);
+
+      await hoverHome(tester);
+      expect(anyPressCardHasShadow(tester), isTrue);
+    });
 
     testWidgets('hoverEffect.none never paints a hover shadow', (tester) async {
       await tester.pumpWidget(
@@ -585,6 +607,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await hoverHome(tester);
 
       expect(anyPressCardHasShadow(tester), isFalse);
     });
@@ -603,6 +626,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await hoverHome(tester);
 
       expect(anyPressCardHasShadow(tester), isFalse);
     });
@@ -1097,12 +1121,56 @@ void main() {
 
     // ---- Sweeping from one group to the next ------------------------------
 
-    testWidgets('leaving one inline group for the next closes the first',
-        (tester) async {
+    for (final accordion in [false, true]) {
+      testWidgets(
+          'sweeping from one inline group to the next moves nothing under '
+          'the pointer (accordion: $accordion)', (tester) async {
+        final c = DrawerRailController(accordion: accordion);
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRail(
+              controller: c,
+              entries: twoGroups(),
+              theme: const DrawerRailTheme(
+                groupTrigger: DrawerActivationMode.hover,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final gesture = await hoverOver(tester, find.text('Reports'));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(c.isGroupExpanded('reports'), isTrue);
+
+        // Closing Reports behind the pointer pulled Admin up from under it,
+        // and the still pointer opened whatever slid there instead.
+        final admin = tester.getCenter(find.text('Admin'));
+        await gesture.moveTo(admin);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expect(c.expandedGroups, {'reports', 'admin'});
+        expect(tester.getCenter(find.text('Admin')), admin);
+
+        // Leaving the drawer closes what hover opened.
+        await gesture.moveTo(const Offset(2000, 2000));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expect(c.expandedGroups, isEmpty);
+      });
+    }
+
+    testWidgets(
+        'a group hover opened, closed since by the accordion, opens on '
+        'a click', (tester) async {
+      final c = DrawerRailController(accordion: true);
+      addTearDown(c.dispose);
       await tester.pumpWidget(
         _wrap(
           DrawerRail(
-            controller: controller,
+            controller: c,
             entries: twoGroups(),
             theme: const DrawerRailTheme(
               groupTrigger: DrawerActivationMode.hover,
@@ -1111,23 +1179,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-
-      final gesture = await hoverOver(tester, find.text('Reports'));
+      await hoverOver(tester, find.text('Reports'));
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
-      expect(controller.isGroupExpanded('reports'), isTrue);
+      expect(c.isGroupExpanded('reports'), isTrue);
 
-      await gesture.moveTo(tester.getCenter(find.text('Admin')));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Admin'));
       await tester.pumpAndSettle();
+      expect(c.expandedGroups, {'admin'});
 
-      expect(controller.isGroupExpanded('admin'), isTrue);
-      expect(
-        controller.isGroupExpanded('reports'),
-        isFalse,
-        reason: 'one shared timer used to drop the pending close of the group '
-            'the pointer had just left, stranding it open',
-      );
+      await tester.tap(find.text('Reports'));
+      await tester.pumpAndSettle();
+      expect(c.isGroupExpanded('reports'), isTrue);
     });
 
     testWidgets('an accordion closes the open group when another is clicked',

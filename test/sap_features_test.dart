@@ -761,6 +761,99 @@ void main() {
     });
   });
 
+  group('hover rail', () {
+    testWidgets('a rail tooltip waits for the peek instead of flashing',
+        (tester) async {
+      final c = DrawerRailController(collapsed: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          Row(
+            children: [
+              DrawerRail(
+                controller: c,
+                theme: DrawerRailTheme.hoverAdaptive(),
+                entries: [_link('Home', icon: Icons.home)],
+              ),
+              const Expanded(child: SizedBox.expand()),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _hover(tester, find.byIcon(Icons.home));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Home'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(c.hoverPeeking, isTrue);
+    });
+
+    testWidgets('a hovered row eases into the surface without going grey',
+        (tester) async {
+      final c = DrawerRailController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            theme: const DrawerRailTheme(
+              backgroundColor: Colors.white,
+              hoverAnimationDuration: Duration(milliseconds: 200),
+            ),
+            entries: [_link('Home', icon: Icons.home), _link('Other')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _hover(tester, find.text('Home'));
+      await tester.pump(const Duration(milliseconds: 100));
+      final shadowed = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text('Home'),
+                matching: find.byType(AnimatedPressCard),
+              ),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((d) => d.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.boxShadow?.isNotEmpty ?? false);
+      // Mid-way, a shadow under a see-through fill shows through it as grey.
+      expect(shadowed, isNotEmpty);
+      expect(shadowed.map((d) => d.color!.a), everyElement(1.0));
+    });
+
+    testWidgets('a quick click on a rail group keeps its flyout',
+        (tester) async {
+      final c = DrawerRailController(collapsed: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          Row(
+            children: [
+              DrawerRail(
+                controller: c,
+                theme: DrawerRailTheme.hoverAdaptive(),
+                entries: _nested(),
+              ),
+              const Expanded(child: SizedBox.expand()),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _hover(tester, find.byIcon(Icons.sell));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byIcon(Icons.sell));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Leads'), findsOneWidget);
+      expect(c.hoverPeeking, isFalse);
+    });
+  });
+
   group('nested groups', () {
     testWidgets('open level by level, and the accordion keeps parents open',
         (tester) async {
@@ -1425,6 +1518,189 @@ void main() {
         await pumpLayout(tester, 1000);
         expect(tester.getTopLeft(find.byKey(const Key('body'))).dx, 300);
         expect(scrim(), findsNothing);
+      });
+
+      testWidgets('wide, a hover peek opens over the page, not beside it',
+          (tester) async {
+        tester.view.physicalSize = const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var tapped = 0;
+        final c = DrawerRailController(collapsed: true);
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(
+                controller: c,
+                theme: DrawerRailTheme.hoverAdaptive(),
+                entries: [
+                  DrawerLink(
+                    id: 'Home',
+                    icon: Icons.home,
+                    label: 'Home',
+                    onTap: (_) => tapped++,
+                  ),
+                ],
+              ),
+              body: const SizedBox.expand(key: Key('body')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        double page() => tester.getTopLeft(find.byKey(const Key('body'))).dx;
+        expect(page(), 76);
+
+        final gesture = await _hover(tester, find.byIcon(Icons.home));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+          expect(page(), 76, reason: 'frame $i');
+        }
+        await tester.pumpAndSettle();
+        expect(c.hoverPeeking, isTrue);
+        expect(tester.getSize(find.byType(DrawerRail)).width, 300);
+        // The panel over the page takes the pointer across its whole width.
+        await tester.tapAt(Offset(250, tester.getCenter(find.text('Home')).dy));
+        expect(tapped, 1);
+
+        await gesture.moveTo(const Offset(700, 400));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(page(), 76);
+        expect(tester.getSize(find.byType(DrawerRail)).width, 76);
+      });
+
+      for (final rtl in [false, true]) {
+        testWidgets(
+            'wide, a peek opens over the page on the right too '
+            '(rtl: $rtl)', (tester) async {
+          tester.view.physicalSize = const Size(1000, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final c = DrawerRailController(collapsed: true);
+          addTearDown(c.dispose);
+          await tester.pumpWidget(
+            _wrap(
+              Directionality(
+                textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                child: DrawerRailLayout(
+                  drawer: DrawerRail(
+                    controller: c,
+                    theme: DrawerRailTheme.hoverAdaptive(
+                      base: const DrawerRailTheme(
+                        position: DrawerRailPosition.right,
+                      ),
+                    ),
+                    entries: [_link('Home', icon: Icons.home)],
+                  ),
+                  body: const SizedBox.expand(key: Key('body')),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          Rect page() => tester.getRect(find.byKey(const Key('body')));
+          Rect drawer() => tester.getRect(find.byType(DrawerRail));
+          // A Row puts the drawer at its end: the right, or the left in RTL.
+          final onRight = !rtl;
+          expect(page().width, 1000 - 76);
+          expect(drawer().left, onRight ? 1000 - 76 : 0);
+
+          await _hover(tester, find.byIcon(Icons.home));
+          await tester.pump(const Duration(milliseconds: 200));
+          await tester.pumpAndSettle();
+          expect(c.hoverPeeking, isTrue);
+          expect(page().width, 1000 - 76, reason: 'the page stays put');
+          expect(drawer().width, 300);
+          expect(drawer().left, onRight ? 1000 - 300 : 0);
+        });
+      }
+
+      testWidgets('wide, a panel hover hid comes back over the page',
+          (tester) async {
+        tester.view.physicalSize = const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final c = DrawerRailController();
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(
+                controller: c,
+                theme: DrawerRailTheme.hoverAdaptive(),
+                entries: [_link('Home', icon: Icons.home)],
+              ),
+              body: const SizedBox.expand(key: Key('body')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        double page() => tester.getTopLeft(find.byKey(const Key('body'))).dx;
+        expect(page(), 300);
+
+        final gesture = await _hover(tester, find.byIcon(Icons.home));
+        await gesture.moveTo(const Offset(700, 400));
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(c.hoverHidden, isTrue);
+        expect(page(), 76, reason: 'hiding it gives the page the room');
+
+        await gesture.moveTo(tester.getCenter(find.byIcon(Icons.home)));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(c.hoverPeeking, isTrue);
+        expect(c.collapsed, isFalse, reason: 'hover never pins');
+        expect(tester.getSize(find.byType(DrawerRail)).width, 300);
+        expect(page(), 76);
+
+        // Pinning it open gives the room back to the panel.
+        c.setCollapsed(false);
+        await tester.pumpAndSettle();
+        expect(page(), 300);
+      });
+
+      testWidgets(
+          'wide, a page shorter than the screen stays centred, as in '
+          'a Row', (tester) async {
+        tester.view.physicalSize = const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final c = DrawerRailController();
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(controller: c, entries: [_link('Home')]),
+              body: const SizedBox(height: 100, key: Key('body')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final page = tester.getRect(find.byKey(const Key('body')));
+        expect(page.top, 350);
+        expect(page.width, 1000 - 300);
+      });
+
+      testWidgets('crossing the breakpoint keeps the page', (tester) async {
+        tester.view.physicalSize = const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final c = DrawerRailController();
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(controller: c, entries: [_link('Home')]),
+              body:
+                  const Center(child: SizedBox(width: 200, child: TextField())),
+            ),
+          ),
+        );
+        await tester.enterText(find.byType(TextField).last, 'draft');
+        tester.view.physicalSize = const Size(500, 800);
+        await tester.pumpAndSettle();
+        expect(find.text('draft'), findsOneWidget);
       });
 
       testWidgets('on a phone, the panel opens over the body', (tester) async {

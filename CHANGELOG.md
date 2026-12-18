@@ -2,6 +2,43 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## 0.11.0
+
+Hover, smoothed out: found by sweeping the pointer over the live demo. A
+minor version, because two controller getters now report a peek
+differently.
+
+- **Changed: a panel `railAutoCollapse` hid, back under the pointer, is a
+  peek.** While it shows, `hoverHidden` stays `true` and `hoverPeeking` is
+  `true`; `railCollapsed` reports `false`, as before. A page sized from
+  `collapsed || hoverHidden` stays put through it, as `DrawerRailLayout`'s
+  now does.
+- **Changed: at desktop width `DrawerRailLayout` draws the drawer over the
+  page**, so a peek can open over it (below). The drawer's shadow now falls
+  on the page's edge even where the page is opaque.
+- **Fixed: every row the pointer crossed flashed grey** (`hoverEffect:
+  shadow`, the default, so `v1` and `v2`): the lift's shadow showed through
+  its half-faded fill. The lift now fades in and out as one opaque layer.
+- **Fixed: at desktop width every hover peek pushed the whole page aside.**
+  With `DrawerRailLayout`, a peek — and a hidden panel coming back under the
+  pointer — opens **over** the page; the page moves only when the drawer is
+  pinned open or collapsed. In a plain `Row` it still reflows, so the README
+  now points hover apps to the layout.
+- **Fixed: sweeping the pointer down inline groups (`groupTrigger: hover`)
+  cascaded.** A group closing behind the pointer pulled the rows below it
+  up, and the still pointer opened whatever slid under it. Groups hover
+  opens now stay open while the pointer is in the drawer and all close when
+  it leaves; a hover open no longer closes another group, accordion or not.
+- **Fixed: a quick click on a rail group** — within the hover open delay of
+  reaching the rail — opened its flyout, which the peek then swept away.
+- **Fixed: rail tooltips flashed** at the start of every peek in a hover
+  rail; they now wait longer than the peek takes to open.
+- **Fixed: `DrawerRailLayout` rebuilt the page when the window crossed its
+  breakpoint**, losing its scroll position and anything typed.
+- **Known:** pinning a peek open (the mode menu's *Expanded* while the rail
+  peeks, or `setCollapsed(false)`) moves the page beside the panel in one
+  frame rather than easing it there.
+
 ## 0.10.1
 
 Bug fixes for 0.10.0, found by testing the live demo.

@@ -191,6 +191,10 @@ class _DrawerRailState extends State<DrawerRail>
   Timer? _peekTimer;
   Timer? _linkTimer;
 
+  /// Closes the inline groups hover opened, once the pointer has left the
+  /// drawer.
+  Timer? _hoverGroupsTimer;
+
   // Groups and flyouts get a timer *per id*. A single shared timer used to lose
   // the pending close of the group the pointer had just left the moment it
   // entered the next one, stranding the first one open.
@@ -231,9 +235,8 @@ class _DrawerRailState extends State<DrawerRail>
   bool _closeDeferred = false;
 
   /// Whether the panel is open only because the rail's search button opened
-  /// it, and whether doing so undid an auto-hide that must come back after.
+  /// it.
   bool _searchPeek = false;
-  bool _searchPeekUnhid = false;
 
   /// The theme of the last build, for the deferred close, which runs outside
   /// of one.
@@ -361,7 +364,6 @@ class _DrawerRailState extends State<DrawerRail>
       // Whatever was in flight belonged to the old controller; applied to the
       // new one it would hide or close a drawer that never opened that way.
       _searchPeek = false;
-      _searchPeekUnhid = false;
       _closeDeferred = false;
       _syncExpansion();
     }
@@ -434,6 +436,7 @@ class _DrawerRailState extends State<DrawerRail>
     _releaseHoverState(widget.controller);
     _peekTimer?.cancel();
     _linkTimer?.cancel();
+    _hoverGroupsTimer?.cancel();
     for (final timer in [..._groupTimers.values, ..._menuTimers.values]) {
       timer.cancel();
     }
@@ -510,9 +513,7 @@ class _DrawerRailState extends State<DrawerRail>
   void _openSearchFromRail() {
     _peekTimer?.cancel();
     _searchPeek = true;
-    _searchPeekUnhid = _controller.hoverHidden;
-    _controller.setHoverHidden(false);
-    if (_controller.collapsed) _controller.setHoverPeek(true);
+    if (_controller.railCollapsed) _controller.setHoverPeek(true);
     // The drawer can leave the tree before that frame ends (the tap
     // navigated, say), and the focus node is disposed with it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -535,9 +536,6 @@ class _DrawerRailState extends State<DrawerRail>
     if (theme != null && _hoverRail(theme) && _pointerInside) return;
     _peekTimer?.cancel();
     _controller.setHoverPeek(false);
-    if (_searchPeekUnhid && !_controller.collapsed) {
-      _controller.setHoverHidden(true);
-    }
   }
 
   /// (A) Pointer entering/leaving the drawer opens or closes it.
@@ -549,6 +547,11 @@ class _DrawerRailState extends State<DrawerRail>
   void _onDrawerHover(bool entered, ResolvedDrawerRailTheme theme) {
     _pointerInside = entered;
     if (entered) _closeDeferred = false;
+    _hoverGroupsTimer?.cancel();
+    if (!entered) {
+      _hoverGroupsTimer =
+          _after(null, theme.hoverCloseDelay, _closeHoverOpenedGroups);
+    }
     if (!_hoverRail(theme)) return;
     // Someone typing in the search field, or working in an overlay the app
     // holds the drawer open for, is still using it wherever the pointer has
@@ -570,17 +573,14 @@ class _DrawerRailState extends State<DrawerRail>
 
     _peekTimer = _after(_peekTimer, delay, () {
       if (entered) {
-        _controller.setHoverHidden(false);
-        if (_controller.collapsed) _controller.setHoverPeek(true);
+        // A peek, over a hidden panel too: the page beside it stays put.
+        if (_controller.railCollapsed) _controller.setHoverPeek(true);
         return;
       }
       // Hover has closed it, so a search the rail button opened is over too.
       _searchPeek = false;
       _controller.setHoverPeek(false);
       if (pinnedOpen) _controller.setHoverHidden(true);
-      // A group hover opened inside the panel must not still be sitting open
-      // the next time it is revealed.
-      _closeHoverOpenedGroups();
     });
   }
 
@@ -596,27 +596,30 @@ class _DrawerRailState extends State<DrawerRail>
   }
 
   /// (C) Pointer entering/leaving an inline group in the expanded panel.
+  ///
+  /// Only the drawer's exit closes what hover opened: a group closing behind
+  /// the pointer pulled the rows below it up, and the still pointer landed on
+  /// the next group, which opened in turn. For the same reason a hover open
+  /// keeps the other groups open, accordion or not.
   void _onGroupHover(
     bool entered,
     DrawerGroup group,
     ResolvedDrawerRailTheme theme,
-    List<String> ancestors,
   ) {
     if (theme.groupTrigger != DrawerActivationMode.hover) return;
-    _afterFor(
-      _groupTimers,
-      group.id,
-      entered ? theme.hoverOpenDelay : theme.hoverCloseDelay,
-      () {
-        if (entered) {
-          if (_controller.isGroupExpanded(group.id)) return;
-          _hoverOpenedGroupIds.add(group.id);
-          _controller.setGroupExpanded(group.id, true, ancestors: ancestors);
-        } else if (_hoverOpenedGroupIds.remove(group.id)) {
-          _controller.setGroupExpanded(group.id, false);
-        }
-      },
-    );
+    if (!entered) {
+      _groupTimers.remove(group.id)?.cancel();
+      return;
+    }
+    _afterFor(_groupTimers, group.id, theme.hoverOpenDelay, () {
+      if (_controller.isGroupExpanded(group.id)) return;
+      _hoverOpenedGroupIds.add(group.id);
+      _controller.setGroupExpanded(
+        group.id,
+        true,
+        ancestors: _controller.expandedGroups,
+      );
+    });
   }
 
   /// (B) Pointer entering/leaving a rail group button or its flyout panel. The
@@ -786,7 +789,10 @@ class _DrawerRailState extends State<DrawerRail>
       // Likewise "close on exit": the panel it hid stayed hidden.
       _peekTimer?.cancel();
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _controller.setHoverHidden(false);
+        if (!mounted) return;
+        _controller.setHoverHidden(false);
+        // A peek over the panel it hid is the pinned panel itself now.
+        if (!_controller.collapsed) _controller.setHoverPeek(false);
       });
     }
     _lastHoverRail = hoverRail;
@@ -822,7 +828,7 @@ class _DrawerRailState extends State<DrawerRail>
         _panelRow = panelWidth - rowInset;
 
         // A tap anywhere else ends a search the rail's button opened.
-        return TapRegion(
+        final drawer = TapRegion(
           onTapOutside: (_) => _endSearchPeek(),
           child: MouseRegion(
             // The drawer's own chrome is inert, so the pointer reverts to an
@@ -921,6 +927,15 @@ class _DrawerRailState extends State<DrawerRail>
               ),
             ),
           ),
+        );
+        // In a hover rail the peek opens before a tooltip would have faded
+        // in: shown at once, as Material does, it flashed on every peek.
+        return TooltipTheme(
+          data: TooltipTheme.of(context).copyWith(
+            waitDuration:
+                railTree && _hoverRail(theme) ? theme.hoverOpenDelay * 2 : null,
+          ),
+          child: drawer,
         );
       },
     );
@@ -1693,8 +1708,8 @@ class _DrawerRailState extends State<DrawerRail>
     // The region spans header *and* children, so moving the pointer down into
     // the children does not read as leaving the group.
     return MouseRegion(
-      onEnter: (_) => _onGroupHover(true, group, theme, ancestors),
-      onExit: (_) => _onGroupHover(false, group, theme, ancestors),
+      onEnter: (_) => _onGroupHover(true, group, theme),
+      onExit: (_) => _onGroupHover(false, group, theme),
       child: Column(
         children: [
           _tile(
@@ -1828,7 +1843,12 @@ class _DrawerRailState extends State<DrawerRail>
   /// toggling there shut nearly every group the user was reaching to open.
   void _toggleGroup(DrawerGroup group, List<String> ancestors) {
     _groupTimers.remove(group.id)?.cancel();
-    if (_hoverOpenedGroupIds.remove(group.id)) return;
+    // A hover-opened group still open is pinned as it is; one something else
+    // closed since (an accordion, the app) opens like any other.
+    if (_hoverOpenedGroupIds.remove(group.id) &&
+        _controller.isGroupExpanded(group.id)) {
+      return;
+    }
     _controller.toggleGroup(group.id, ancestors: ancestors);
   }
 
@@ -1947,6 +1967,9 @@ class _DrawerRailState extends State<DrawerRail>
             badge: badge,
             onTap: () {
               _menuTimers.remove(id)?.cancel();
+              // A peek still counting down would swap the rail, and the
+              // flyout this click opens, for the panel.
+              _peekTimer?.cancel();
               // Removed either way: a flyout torn down with the rail never
               // runs onClose, and a stale mark swallowed the click closing it.
               final hoverOpened = _hoverOpenedMenuIds.remove(id);
