@@ -169,68 +169,88 @@ class _AnimatedPressCardState extends State<AnimatedPressCard>
   Widget build(BuildContext context) {
     final active = widget.onTap != null;
     final scheme = Theme.of(context).colorScheme;
-    final base = widget.baseColor ?? Colors.transparent;
-    final lifted =
-        active && _hovered && widget.hoverEffect == DrawerHoverEffect.shadow;
-
-    // A shadow needs something opaque to sit under, or it bleeds through the
-    // (usually transparent) child as a colored haze. An already-opaque base —
-    // the selected pill — is that surface, so keep it and it no longer loses
-    // its color the moment the pointer arrives.
-    final BoxDecoration decoration = BoxDecoration(
-      borderRadius: widget.borderRadius,
-      color:
-          lifted && base.a < 1 ? (widget.surfaceColor ?? scheme.surface) : base,
-      boxShadow: lifted
-          ? [
-              BoxShadow(
-                color: widget.hoverShadowColor ??
-                    scheme.primary.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ]
-          : null,
-    );
+    final surface = widget.surfaceColor ?? scheme.surface;
+    var base = widget.baseColor ?? Colors.transparent;
+    // A pill fading out to transparent *black* went through a darker shade:
+    // fade it into the surface instead.
+    if (base.a == 0) base = surface.withValues(alpha: 0);
+    final lifts = active && widget.hoverEffect == DrawerHoverEffect.shadow;
 
     return AnimatedBuilder(
       animation: _scale,
       builder: (context, child) => Transform.scale(
         scale: _scale.value,
-        child: AnimatedContainer(
-          duration: widget.hoverAnimationDuration,
-          curve: widget.hoverAnimationCurve,
-          decoration: decoration,
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: widget.borderRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: widget.onTap,
-              // InkWell counts itself enabled when any of these is set, so an
-              // inert card handed them stayed a Tab stop and still splashed.
-              onTapDown: active ? _onTapDown : null,
-              onTapUp: active ? _onTapUp : null,
-              onTapCancel: active ? _onTapCancel : null,
-              // Stated rather than inherited, so the pointer is guaranteed to
-              // become a hand over anything tappable and to revert over
-              // anything that is not.
-              mouseCursor: active ? widget.clickableCursor : widget.inertCursor,
-              onHover: (isHovering) {
-                if (_hovered == isHovering) return;
-                setState(() => _hovered = isHovering);
-              },
-              hoverColor:
-                  (active && widget.hoverEffect == DrawerHoverEffect.highlight)
+        child: Stack(
+          // The card sizes as it did alone, and the shadow spills past it.
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            // The lift fades in and out as one layer: an opaque surface with
+            // its shadow. Easing a see-through fill and its shadow together
+            // let the shadow show through the fill, a grey haze on every row
+            // the pointer crossed. An opaque base, the selected pill, covers
+            // the surface and keeps its color.
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: lifts && _hovered ? 1 : 0,
+                duration: widget.hoverAnimationDuration,
+                curve: widget.hoverAnimationCurve,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: widget.borderRadius,
+                    color: surface,
+                    boxShadow: [
+                      BoxShadow(
+                        color: widget.hoverShadowColor ??
+                            scheme.primary.withValues(alpha: 0.12),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            AnimatedContainer(
+              duration: widget.hoverAnimationDuration,
+              curve: widget.hoverAnimationCurve,
+              decoration: BoxDecoration(
+                borderRadius: widget.borderRadius,
+                color: base,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                borderRadius: widget.borderRadius,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  // InkWell counts itself enabled when any of these is set, so an
+                  // inert card handed them stayed a Tab stop and still splashed.
+                  onTapDown: active ? _onTapDown : null,
+                  onTapUp: active ? _onTapUp : null,
+                  onTapCancel: active ? _onTapCancel : null,
+                  // Stated rather than inherited, so the pointer is guaranteed to
+                  // become a hand over anything tappable and to revert over
+                  // anything that is not.
+                  mouseCursor:
+                      active ? widget.clickableCursor : widget.inertCursor,
+                  onHover: (isHovering) {
+                    if (_hovered == isHovering) return;
+                    setState(() => _hovered = isHovering);
+                  },
+                  hoverColor: (active &&
+                          widget.hoverEffect == DrawerHoverEffect.highlight)
                       ? (widget.hoverHighlightColor ??
                           scheme.primary.withValues(alpha: 0.08))
                       : Colors.transparent,
-              focusColor: widget.focusColor,
-              splashColor: scheme.primary.withValues(alpha: 0.12),
-              highlightColor: scheme.primary.withValues(alpha: 0.05),
-              child: child,
+                  focusColor: widget.focusColor,
+                  splashColor: scheme.primary.withValues(alpha: 0.12),
+                  highlightColor: scheme.primary.withValues(alpha: 0.05),
+                  child: child,
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
       child: widget.child,

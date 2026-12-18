@@ -344,8 +344,10 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// How a [DrawerGroup] opens, both as a flyout in the collapsed rail and
   /// inline in the expanded panel. With [DrawerActivationMode.hover] it opens
   /// after [hoverOpenDelay] and closes after [hoverCloseDelay] once the pointer
-  /// leaves — but only if hover opened it, so a group you opened by clicking
-  /// stays open. Defaults to [DrawerActivationMode.click].
+  /// leaves the flyout, or for an inline group the drawer, so nothing slides
+  /// under a pointer still in the panel — but only if hover opened it, so a
+  /// group you opened by clicking stays open. Defaults to
+  /// [DrawerActivationMode.click].
   final DrawerActivationMode groupTrigger;
 
   /// How a [DrawerLink] is activated. With [DrawerActivationMode.hover],
@@ -486,10 +488,8 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// A ready-made preset for pointer-driven apps: the rail expands when the
   /// mouse enters it and collapses again when the pointer leaves.
   ///
-  /// Groups stay on click unless [groupTrigger] says otherwise. The preset used
-  /// to open them on hover too, and apps built on it switched that back off:
-  /// an inline group opening on the way to another item pushes that item down
-  /// and out from under the pointer.
+  /// Groups stay on click unless [groupTrigger] says otherwise: an inline
+  /// group opening on the way to another item pushes that item down.
   ///
   /// [linkTrigger] is deliberately *not* switched to hover — navigating because
   /// the pointer paused over a link is hostile, and impossible to undo with the

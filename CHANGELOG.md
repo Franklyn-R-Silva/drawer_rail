@@ -2,6 +2,36 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## Unreleased
+
+Hover, smoothed out: found by sweeping the pointer over the live demo.
+
+- **Fixed: every row the pointer crossed flashed grey** (`hoverEffect:
+  shadow`, the default, so `v1` and `v2`): its fill eased from transparent
+  *black* into the surface. It now fades the surface itself in.
+- **Fixed: at desktop width every hover peek pushed the whole page aside.**
+  `DrawerRailLayout` now lets a peek — and a panel `railAutoCollapse` hid,
+  coming back under the pointer — open **over** the page; the page moves
+  only when the drawer is pinned open or collapsed. In a plain `Row` it
+  still reflows, so the README now points hover apps to the layout.
+- **Fixed: sweeping the pointer down inline groups (`groupTrigger: hover`)
+  cascaded.** A group closing behind the pointer pulled the rows below it
+  up, and the still pointer opened whatever slid under it. Groups hover
+  opens now stay open while the pointer is in the drawer and all close when
+  it leaves; a hover open no longer closes another group, accordion or not.
+  They also close now when the rail is not hover-driven, which they never
+  did.
+- **Fixed: a quick click on a rail group** — within the hover open delay of
+  reaching the rail — opened its flyout, which the peek then swept away.
+- **Fixed: rail tooltips flashed** at the start of every peek in a hover
+  rail; they now wait longer than the peek takes to open.
+- **Fixed: `DrawerRailLayout` rebuilt the page when the window crossed its
+  breakpoint**, losing its scroll position and anything typed.
+- **Changed:** while a panel hover hid is back under the pointer,
+  `hoverHidden` stays `true` and `hoverPeeking` is `true` (it is a peek over
+  the hidden panel); `railCollapsed` reports `false`, as before. A page
+  sized from `collapsed || hoverHidden` stays put through it.
+
 ## 0.10.1
 
 Bug fixes for 0.10.0, found by testing the live demo.

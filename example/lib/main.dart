@@ -312,8 +312,8 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         // A second group, so hovering straight from one to the next is
-        // something you can actually try: the first closes as the second opens,
-        // and in the rail the flyouts swap instead of stacking up.
+        // something you can actually try: in the panel both stay open until
+        // the pointer leaves the drawer, and in the rail the flyouts swap.
         DrawerGroup(
           id: 'reports',
           icon: Icons.insert_chart_outlined_rounded,

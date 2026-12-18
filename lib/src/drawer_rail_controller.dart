@@ -83,9 +83,9 @@ class DrawerRailController extends ChangeNotifier {
   /// want to know what is actually on screen.
   bool get collapsed => _collapsed;
 
-  /// Whether the collapsed rail is currently being held open by the mouse
-  /// pointer, with `DrawerRailTheme.railTrigger` set to
-  /// `DrawerActivationMode.hover`.
+  /// Whether the rail is currently being held open by the mouse pointer, with
+  /// `DrawerRailTheme.railTrigger` set to `DrawerActivationMode.hover`: a
+  /// pinned-collapsed rail, or a panel [hoverHidden] hid, revealed again.
   ///
   /// Transient by nature: do not persist it.
   bool get hoverPeeking => _hoverPeeking;
@@ -95,7 +95,9 @@ class DrawerRailController extends ChangeNotifier {
   ///
   /// The mirror image of [hoverPeeking]: where a peek widens a pinned-collapsed
   /// drawer, this narrows a pinned-expanded one — again without touching
-  /// [collapsed], so the user's saved preference survives either way.
+  /// [collapsed], so the user's saved preference survives either way. It stays
+  /// set while the pointer is back over the drawer: the panel is then a peek
+  /// over the hidden one, as it is over a pinned-collapsed rail.
   ///
   /// Transient by nature: do not persist it.
   bool get hoverHidden => _hoverHidden;
@@ -107,11 +109,12 @@ class DrawerRailController extends ChangeNotifier {
   bool get hoverHeld => _hoverHeld;
 
   /// Whether the drawer is rendering the narrow icon rail right now — that is,
-  /// either hidden by hover, or [collapsed] and not currently peeked open.
+  /// [collapsed] or hidden by hover, and not currently peeked open.
   ///
   /// This is the value to use for layout that must line up with the drawer's
-  /// real width.
-  bool get railCollapsed => _hoverHidden || (_collapsed && !_hoverPeeking);
+  /// real width. To leave the page where it is while a peek opens over it, as
+  /// `DrawerRailLayout` does, size it from `collapsed || hoverHidden` instead.
+  bool get railCollapsed => !_hoverPeeking && (_collapsed || _hoverHidden);
 
   /// The mode the drawer is in, or `null` while no mode has been set — by the
   /// constructor, by [setMode], or by the user from the drawer's mode menu.
@@ -178,9 +181,9 @@ class DrawerRailController extends ChangeNotifier {
 
   /// Starts or ends a temporary hover peek of the collapsed rail.
   ///
-  /// Only meaningful while [collapsed] is `true`; it never changes [collapsed]
-  /// itself, so the user's pinned preference survives. No-op if already in
-  /// [value].
+  /// Only meaningful while [collapsed] or [hoverHidden] is `true`; it never
+  /// changes either, so the user's pinned preference survives. No-op if
+  /// already in [value].
   void setHoverPeek(bool value) {
     if (_hoverPeeking == value) return;
     _hoverPeeking = value;

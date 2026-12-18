@@ -218,7 +218,8 @@ class _HomePageState extends State<HomePage> {
 
 > `DrawerRail` renders at a fixed width and animates it. Place it in a `Row`
 > (or any layout that gives it an unbounded cross axis), **not** in the
-> `Scaffold.drawer` slot. For phones, use
+> `Scaffold.drawer` slot. For phones, and for a hover rail that peeks open
+> over the page instead of pushing it aside, use
 > [`DrawerRailLayout`](#phones-and-narrow-screens) instead of the `Row`.
 
 ## Which option do I want?
@@ -250,9 +251,10 @@ Everything below is opt-in; a drawer that sets none of it is the classic `v1`.
 
 In a `Row`, a 300 px panel on a 390 px phone leaves the page a sliver.
 `DrawerRailLayout` takes the drawer and the page and lays them out by width:
-from 600 px up it is the same `Row`; narrower, the rail keeps its place beside
-the page, and the expanded panel opens **over** it with a scrim, as a modal
-drawer does. A tap on the scrim, or Escape while the focus is in the drawer,
+from 600 px up the page sits beside the drawer, as in a `Row`, and follows it
+when it is pinned open or collapsed, while a hover peek opens over the page;
+narrower, the rail keeps its place beside the page, and the expanded panel
+opens **over** it with a scrim, as a modal drawer does. A tap on the scrim, or Escape while the focus is in the drawer,
 collapses it again; while it is open, Tab cannot reach the page beneath.
 
 ```dart
@@ -360,10 +362,12 @@ such as *Services* from the quick start.
 final _controller = DrawerRailController(accordion: true);
 ```
 
-- It applies however a group opens: a click, hover (`groupTrigger: hover`) or
-  your own code. The drawer passes the parent groups for you; from code, pass
-  them as `ancestors`, or the accordion closes the parent too and the group
-  opens inside a closed one:
+- It applies when a group opens by a click or from your own code. A hover
+  open (`groupTrigger: hover`) closes nothing — closing a group above the
+  pointer pulled the rows up from under it — and what hover opened closes
+  when the pointer leaves the drawer. The drawer passes the parent groups for
+  you; from code, pass them as `ancestors`, or the accordion closes the
+  parent too and the group opens inside a closed one:
 
   ```dart
   _controller.setGroupExpanded('orders', true, ancestors: ['sales_area']);
@@ -812,9 +816,9 @@ Reading state — the distinction matters once hover is involved:
 | `mode` | The mode picked from the mode menu (`expanded`, `collapsed`, `expandOnHover`), or `null` until one is set — by the menu, `setMode` or the constructor. Persist it instead of `collapsed` when the drawer offers the menu. |
 | `selectedId` | The selected entry's id, or `null`. |
 | `expandedGroups` / `isGroupExpanded(id)` | The groups open in the panel. |
-| `railCollapsed` | What is **on screen right now**. Use it for layout that must line up with the drawer's real width. |
-| `hoverPeeking` | A collapsed rail is currently held open by the pointer. Transient. |
-| `hoverHidden` | An expanded panel is currently held shut by the pointer having left. Transient. |
+| `railCollapsed` | What is **on screen right now**. Use it for layout that must line up with the drawer's real width; a page that should stay put while a peek opens over it sizes from `collapsed \|\| hoverHidden` instead, as `DrawerRailLayout` does. |
+| `hoverPeeking` | The rail — collapsed, or a panel hover hid — is currently held open by the pointer. Transient. |
+| `hoverHidden` | An expanded panel was hidden by the pointer leaving; it stays set while the pointer brings the panel back as a peek. Transient. |
 | `hoverHeld` | The app is holding the drawer open against hover — see [Keeping it open for your own overlays](#keeping-it-open-for-your-own-overlays). Transient. |
 
 ### Selection that follows the route
@@ -1219,9 +1223,16 @@ closes it on exit, while *Expanded* and *Collapsed* ignore the pointer, so
 - **Clicking a group hover already opened pins it.** Hover opens a group in
   120ms, quicker than anyone clicks, so a click that toggled would shut nearly
   every group the user was reaching to open.
-- **Sweeping down a list of groups leaves nothing behind.** Each group keeps its
-  own timer, so moving straight from one to the next closes the first and opens
-  the second; in the rail, only one flyout is ever open at a time.
+- **Sweeping down a list of groups moves nothing under the pointer.** The
+  groups hover opens in the panel stay open while the pointer is in the
+  drawer and all close when it leaves: one closing above the pointer used to
+  pull the rows up, and the still pointer opened whatever slid under it. In
+  the rail, only one flyout is ever open at a time.
+- **A peek opens over the page.** Put the drawer in
+  [`DrawerRailLayout`](#phones-and-narrow-screens): the page keeps its place
+  while the rail peeks open, or a panel hover hid comes back, and moves only
+  when the drawer is pinned open or collapsed. In a plain `Row`, the whole
+  page slides aside each time the pointer crosses the rail.
 
 ### Keeping it open for your own overlays
 
