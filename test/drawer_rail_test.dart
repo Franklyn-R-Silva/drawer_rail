@@ -1162,6 +1162,37 @@ void main() {
       });
     }
 
+    testWidgets(
+        'a group hover opened, closed since by the accordion, opens on '
+        'a click', (tester) async {
+      final c = DrawerRailController(accordion: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            entries: twoGroups(),
+            theme: const DrawerRailTheme(
+              groupTrigger: DrawerActivationMode.hover,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await hoverOver(tester, find.text('Reports'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(c.isGroupExpanded('reports'), isTrue);
+
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+      expect(c.expandedGroups, {'admin'});
+
+      await tester.tap(find.text('Reports'));
+      await tester.pumpAndSettle();
+      expect(c.isGroupExpanded('reports'), isTrue);
+    });
+
     testWidgets('an accordion closes the open group when another is clicked',
         (tester) async {
       final accordion = DrawerRailController(accordion: true);

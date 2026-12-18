@@ -205,10 +205,17 @@ class _Beside extends MultiChildLayoutDelegate {
       ),
     ).width;
     final gap = math.min(inset(width), size.width);
-    final page = Size(size.width - gap, size.height);
-    layoutChild(body, BoxConstraints.tight(page));
+    // As a Row does: the full width left, and centred if it is shorter.
+    final page = layoutChild(
+      body,
+      BoxConstraints.tightFor(width: size.width - gap)
+          .copyWith(maxHeight: size.height),
+    );
     positionChild(drawer, Offset(left ? 0 : size.width - width, 0));
-    positionChild(body, Offset(left ? gap : 0, 0));
+    positionChild(
+      body,
+      Offset(left ? gap : 0, (size.height - page.height) / 2),
+    );
   }
 
   @override

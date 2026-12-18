@@ -19,14 +19,15 @@ Hover, smoothed out: found by sweeping the pointer over the live demo.
   up, and the still pointer opened whatever slid under it. Groups hover
   opens now stay open while the pointer is in the drawer and all close when
   it leaves; a hover open no longer closes another group, accordion or not.
-  They also close now when the rail is not hover-driven, which they never
-  did.
 - **Fixed: a quick click on a rail group** — within the hover open delay of
   reaching the rail — opened its flyout, which the peek then swept away.
 - **Fixed: rail tooltips flashed** at the start of every peek in a hover
   rail; they now wait longer than the peek takes to open.
 - **Fixed: `DrawerRailLayout` rebuilt the page when the window crossed its
   breakpoint**, losing its scroll position and anything typed.
+- **Known:** pinning a peek open (the mode menu's *Expanded* while the rail
+  peeks, or `setCollapsed(false)`) moves the page beside the panel in one
+  frame rather than easing it there.
 - **Changed:** while a panel hover hid is back under the pointer,
   `hoverHidden` stays `true` and `hoverPeeking` is `true` (it is a peek over
   the hidden panel); `railCollapsed` reports `false`, as before. A page

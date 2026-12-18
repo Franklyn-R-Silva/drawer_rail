@@ -1660,6 +1660,28 @@ void main() {
         expect(page(), 300);
       });
 
+      testWidgets(
+          'wide, a page shorter than the screen stays centred, as in '
+          'a Row', (tester) async {
+        tester.view.physicalSize = const Size(1000, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final c = DrawerRailController();
+        addTearDown(c.dispose);
+        await tester.pumpWidget(
+          _wrap(
+            DrawerRailLayout(
+              drawer: DrawerRail(controller: c, entries: [_link('Home')]),
+              body: const SizedBox(height: 100, key: Key('body')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final page = tester.getRect(find.byKey(const Key('body')));
+        expect(page.top, 350);
+        expect(page.width, 1000 - 300);
+      });
+
       testWidgets('crossing the breakpoint keeps the page', (tester) async {
         tester.view.physicalSize = const Size(1000, 800);
         tester.view.devicePixelRatio = 1;

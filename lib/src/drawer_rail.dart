@@ -1843,7 +1843,12 @@ class _DrawerRailState extends State<DrawerRail>
   /// toggling there shut nearly every group the user was reaching to open.
   void _toggleGroup(DrawerGroup group, List<String> ancestors) {
     _groupTimers.remove(group.id)?.cancel();
-    if (_hoverOpenedGroupIds.remove(group.id)) return;
+    // A hover-opened group still open is pinned as it is; one something else
+    // closed since (an accordion, the app) opens like any other.
+    if (_hoverOpenedGroupIds.remove(group.id) &&
+        _controller.isGroupExpanded(group.id)) {
+      return;
+    }
     _controller.toggleGroup(group.id, ancestors: ancestors);
   }
 
