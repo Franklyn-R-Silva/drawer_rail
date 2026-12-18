@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 // Flutter 3.50 moved this to package:material_ui; kept while the package
@@ -576,7 +577,6 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
       railHeaderPadding: const EdgeInsets.symmetric(vertical: 8),
       searchPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       hoverEffect: DrawerHoverEffect.highlight,
-      hoverHighlightColor: const Color(0x14223548),
       flyoutHeader: true,
       railOverflow: DrawerRailOverflow.menu,
       shadow: const [
@@ -596,6 +596,8 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
     );
     if (brightness == Brightness.dark) return themed;
     return themed.copyWith(
+      // Light only: on a dark surface it was invisible.
+      hoverHighlightColor: const Color(0x14223548),
       backgroundColor: Colors.white,
       selectedColor: const Color(0xFFEBF8FF),
       onSelectedColor: ink,
@@ -615,7 +617,8 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// with long menus, in the spirit of SAP's compact density.
   ///
   /// The sizes it sets override the same ones in [base]; everything else in
-  /// [base] is kept.
+  /// [base] is kept. It never grows one: a [base] already smaller, such as
+  /// [DrawerRailDesign.v3]'s, keeps its own.
   ///
   /// ```dart
   /// DrawerRail(theme: DrawerRailTheme.compact(), /* ... */);
@@ -624,11 +627,11 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
     DrawerRailTheme base = const DrawerRailTheme(),
   }) {
     return base.copyWith(
-      railWidth: 64,
-      railItemHeight: 36,
-      iconSize: 18,
-      railIconSize: 20,
-      itemBorderRadius: 10,
+      railWidth: math.min(base.railWidth, 64),
+      railItemHeight: math.min(base.railItemHeight, 36),
+      iconSize: math.min(base.iconSize, 18),
+      railIconSize: math.min(base.railIconSize, 20),
+      itemBorderRadius: math.min(base.itemBorderRadius, 10),
       contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       itemPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       groupChildIndent: 20,
@@ -936,8 +939,13 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
         : ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
             ? Colors.white
             : Colors.black;
-    final resolvedSelected = selectedColor ?? scheme.primary;
-    final resolvedOnSelected = onSelectedColor ?? scheme.onPrimary;
+    // v3 marks the selected item with a tint and a bar in indicatorColor; a
+    // primary pill hid that bar, primary too, wherever the app set no colors.
+    final v3 = design == DrawerRailDesign.v3;
+    final resolvedSelected =
+        selectedColor ?? (v3 ? scheme.secondaryContainer : scheme.primary);
+    final resolvedOnSelected = onSelectedColor ??
+        (v3 ? scheme.onSecondaryContainer : scheme.onPrimary);
     final resolvedLabel = labelColor ?? scheme.onSurface;
     final resolvedSection = sectionColor ?? scheme.primary;
     final baseLabel =

@@ -221,8 +221,14 @@ class _DrawerRailShellBarState extends State<DrawerRailShellBar> {
         : width < 1024
             ? 8.0
             : 16.0;
+    // Over the rail, on whichever side of the screen the drawer is.
+    final menuAtStart = (theme.position == DrawerRailPosition.right) ==
+        (Directionality.of(context) == TextDirection.rtl);
     final padding = widget.padding ??
-        EdgeInsetsDirectional.only(start: hasMenu ? 0 : gutter, end: gutter);
+        EdgeInsetsDirectional.only(
+          start: hasMenu && menuAtStart ? 0 : gutter,
+          end: hasMenu && !menuAtStart ? 0 : gutter,
+        );
     final folded = search != null && width < widget.searchCollapseWidth;
 
     // The folded search, open: the field across the bar, and a way back.
@@ -261,25 +267,27 @@ class _DrawerRailShellBarState extends State<DrawerRailShellBar> {
             ),
           );
     final showField = search != null && !folded;
+    // As wide as the rail, so the button sits over its icons.
+    final menu = !hasMenu
+        ? null
+        : SizedBox(
+            width: theme.railWidth,
+            child: Center(
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) => _menuButton(controller, theme, fg),
+              ),
+            ),
+          );
     return Padding(
       padding: padding,
       child: Row(
         children: [
-          if (hasMenu)
-            // As wide as the rail, so the button sits over its icons.
-            SizedBox(
-              width: theme.railWidth,
-              child: Center(
-                child: ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) => _menuButton(controller, theme, fg),
-                ),
-              ),
-            ),
+          if (menu != null && menuAtStart) menu,
           if (widget.logo != null)
             Padding(
               padding: EdgeInsetsDirectional.only(
-                start: hasMenu ? 0 : 8,
+                start: hasMenu && menuAtStart ? 0 : 8,
                 end: 8,
               ),
               child: widget.logo,
@@ -318,6 +326,7 @@ class _DrawerRailShellBarState extends State<DrawerRailShellBar> {
               onPressed: _openSearch,
             ),
           ...widget.actions,
+          if (menu != null && !menuAtStart) menu,
         ],
       ),
     );

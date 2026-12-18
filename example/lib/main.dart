@@ -94,8 +94,10 @@ class _HomePageState extends State<HomePage> {
   bool _hoverDriven = true;
 
   /// Whether leaving the drawer with the pointer also closes a drawer that was
-  /// left expanded — the other half of "opens and closes by itself".
-  bool _autoCollapse = true;
+  /// left expanded — the other half of "opens and closes by itself". Off at
+  /// first: on, the panel hides whenever the pointer is out here on the
+  /// switches, and what they change in it cannot be seen.
+  bool _autoCollapse = false;
 
   /// Whether opening a group closes the one that was open.
   bool _accordion = false;
@@ -110,17 +112,36 @@ class _HomePageState extends State<HomePage> {
   /// collapse button and logo.
   bool _shellBar = false;
 
-  /// `accordion` is fixed at construction, so the switch swaps the controller,
-  /// keeping what is collapsed and selected.
-  void _setAccordion(bool value) {
+  /// How the drawer collapses and expands: presets of
+  /// `DrawerRailTheme.animationDuration` and `animationCurve`, or `null` for
+  /// the design's own. "Slow" shows v1 and v2 apart best. No overshooting
+  /// curve (`easeOutBack`, `elasticOut`): the drawer clamps its motion to
+  /// [0, 1], so they give no bounce.
+  static const _motions = <String, (Duration, Curve)>{
+    'Snappy': (Duration(milliseconds: 150), Curves.easeOutQuart),
+    'Slow': (Duration(milliseconds: 700), Curves.easeInOutCubic),
+    'Emphasized': (
+      Duration(milliseconds: 500),
+      Curves.easeInOutCubicEmphasized,
+    ),
+    'Bouncy': (Duration(milliseconds: 700), Curves.bounceOut),
+    'None': (Duration.zero, Curves.linear),
+  };
+  String? _motion;
+
+  /// Swaps in a new controller, keeping what is collapsed, selected and open.
+  /// `accordion` is fixed at construction; and a mode picked from the mode
+  /// menu overrides the hover switches until it is dropped.
+  void _newController({bool? accordion, bool keepMode = true}) {
     final old = _controller;
     setState(() {
-      _accordion = value;
+      _accordion = accordion ?? _accordion;
       _controller = DrawerRailController(
-        accordion: value,
+        accordion: _accordion,
         collapsed: old.collapsed,
-        mode: old.mode,
+        mode: keepMode ? old.mode : null,
         selectedId: old.selectedId,
+        initiallyExpanded: old.expandedGroups,
       );
     });
     // After the drawer has moved its listener to the new one.
@@ -201,13 +222,21 @@ class _HomePageState extends State<HomePage> {
       },
     );
     if (_compact) theme = DrawerRailTheme.compact(base: theme);
+    final motion = _motions[_motion];
+    if (motion != null) {
+      theme = theme.copyWith(
+        animationDuration: motion.$1,
+        animationCurve: motion.$2,
+      );
+    }
     // Under the shell bar the drawer's top corner meets the bar: square it.
     if (_shellBar) theme = theme.copyWith(borderRadius: 0);
     theme = theme.copyWith(
       dynamicWidth: _dynamicWidth,
       wrapLabels: _wrapLabels,
-      flyoutHeader: _flyoutTitles ? true : null,
-      railOverflow: _railOverflow ? DrawerRailOverflow.menu : null,
+      flyoutHeader: _flyoutTitles,
+      railOverflow:
+          _railOverflow ? DrawerRailOverflow.menu : DrawerRailOverflow.scroll,
     );
     if (!_hoverDriven) return theme;
     return DrawerRailTheme.hoverAdaptive(
@@ -261,7 +290,9 @@ class _HomePageState extends State<HomePage> {
           children: [
             _page('it_consulting', 'IT Consulting',
                 icon: Icons.computer_rounded),
-            _page('cloud', 'Cloud Solutions', icon: Icons.cloud_outlined),
+            // Long enough to show what "Wrap labels" does.
+            _page('cloud', 'Cloud solutions and managed hosting',
+                icon: Icons.cloud_outlined),
             _page('mobile', 'Mobile Apps', icon: Icons.phone_android_rounded),
           ],
         ),
@@ -466,7 +497,28 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ],
                   selected: {_design},
-                  onSelectionChanged: (s) => setState(() => _design = s.single),
+                  onSelectionChanged: (s) => setState(() {
+                    _design = s.single;
+                    // Horizon has both; the switches show it, and turn them off.
+                    if (_design == DrawerRailDesign.v3) {
+                      _flyoutTitles = _railOverflow = true;
+                    }
+                  }),
+                ),
+                const SizedBox(height: 12),
+                // How it collapses: try "Slow" with v1, then with v2.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final name in [null, ..._motions.keys])
+                      ChoiceChip(
+                        label: Text(name ?? 'Default motion'),
+                        selected: _motion == name,
+                        onSelected: (_) => setState(() => _motion = name),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 // One button in the header, in each of its shapes.
@@ -525,7 +577,11 @@ class _HomePageState extends State<HomePage> {
                             'rests on them. Clicking still works. A mode '
                             'picked from the mode menu takes over the rail.',
                         _hoverDriven,
-                        (v) => setState(() => _hoverDriven = v),
+                        (v) {
+                          // The switch takes the rail back from a picked mode.
+                          _hoverDriven = v;
+                          _newController(keepMode: false);
+                        },
                       ),
                       toggle(
                         'Close on exit',
@@ -534,14 +590,17 @@ class _HomePageState extends State<HomePage> {
                         _autoCollapse,
                         // Only meaningful while hover drives the drawer.
                         _hoverDriven
-                            ? (v) => setState(() => _autoCollapse = v)
+                            ? (v) {
+                                _autoCollapse = v;
+                                _newController(keepMode: false);
+                              }
                             : null,
                       ),
                       toggle(
                         'Accordion groups',
                         'Opening a group closes the one that was open.',
                         _accordion,
-                        _setAccordion,
+                        (v) => _newController(accordion: v),
                       ),
                       toggle(
                         'Compact',
@@ -551,7 +610,8 @@ class _HomePageState extends State<HomePage> {
                       ),
                       toggle(
                         'Dynamic width',
-                        'The panel narrows to its widest entry.',
+                        'The panel narrows to its widest entry. With hover '
+                            'on, see it once the pointer is on the drawer.',
                         _dynamicWidth,
                         (v) => setState(() => _dynamicWidth = v),
                       ),
@@ -563,7 +623,8 @@ class _HomePageState extends State<HomePage> {
                       ),
                       toggle(
                         'Flyout titles',
-                        "A group's flyout in the rail starts with its name.",
+                        "A group's flyout in the rail starts with its name. "
+                            'Collapse the drawer to see it.',
                         _flyoutTitles,
                         (v) => setState(() => _flyoutTitles = v),
                       ),
@@ -577,7 +638,8 @@ class _HomePageState extends State<HomePage> {
                       toggle(
                         '"More" in the rail',
                         'Entries the rail has no room for move behind a '
-                            '"more" button.',
+                            '"more" button. Collapse the drawer and make the '
+                            'window short (under ~700 px) to see it.',
                         _railOverflow,
                         (v) => setState(() => _railOverflow = v),
                       ),

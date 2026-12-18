@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 // Flutter 3.50 moved this to package:material_ui; kept while the package
 // supports older Flutter versions.
 // ignore: deprecated_member_use
@@ -241,6 +242,9 @@ class _DrawerRailState extends State<DrawerRail>
   /// Whether hover opened the rail as of the last build, so switching it off
   /// can be told apart from it being off all along.
   bool _lastHoverRail = false;
+
+  /// Whether leaving the drawer hid a panel left open, as of the last build.
+  bool _lastAutoHide = false;
 
   /// How far the drawer is between the rail (0) and the panel (1), animated
   /// whenever [DrawerRailController.railCollapsed] flips.
@@ -644,6 +648,14 @@ class _DrawerRailState extends State<DrawerRail>
     );
   }
 
+  /// Pointer entering/leaving a submenu of the open rail flyout, which counts
+  /// as being in that flyout. Only one is open at a time (see [_openMenu]).
+  void _onSubmenuHover(bool entered, ResolvedDrawerRailTheme theme) {
+    for (final MapEntry(key: id, value: menu) in _menuControllers.entries) {
+      if (menu.isOpen) _onMenuHover(entered, id, menu, theme, hasItems: true);
+    }
+  }
+
   /// Opens [menu] and shuts every other flyout at once, so sliding down the
   /// rail never leaves a trail of overlays hanging over the app. Returns
   /// whether it opened anything.
@@ -760,6 +772,7 @@ class _DrawerRailState extends State<DrawerRail>
     // the drawer stuck the way the pointer last left it. After the frame: the
     // reset notifies, and an app shell listening to the controller may build.
     final hoverRail = _hoverRail(theme);
+    final autoHide = hoverRail && theme.railAutoCollapse;
     if (_lastHoverRail && !hoverRail) {
       _peekTimer?.cancel();
       _closeDeferred = false;
@@ -769,8 +782,15 @@ class _DrawerRailState extends State<DrawerRail>
           ..setHoverPeek(false)
           ..setHoverHidden(false);
       });
+    } else if (_lastAutoHide && !autoHide) {
+      // Likewise "close on exit": the panel it hid stayed hidden.
+      _peekTimer?.cancel();
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.setHoverHidden(false);
+      });
     }
     _lastHoverRail = hoverRail;
+    _lastAutoHide = autoHide;
     _lastTheme = theme;
 
     final onRight = theme.position == DrawerRailPosition.right;
@@ -793,7 +813,9 @@ class _DrawerRailState extends State<DrawerRail>
         // the width slides. Fluid designs keep the panel until it has finished
         // turning into the rail, every part of it easing into the rail's shape.
         final v = theme.fluid ? _expansion.value : (collapsed ? 0.0 : 1.0);
-        final railTree = collapsed && v == 0;
+        // Only once settled: a bouncing curve touches 0 more than once.
+        final railTree =
+            collapsed && v == 0 && !(theme.fluid && _expansion.isAnimating);
         _railTreeShown = railTree;
         final panelWidth = _panelWidth(theme);
         _railRow = theme.railWidth - rowInset;
@@ -2133,10 +2155,19 @@ class _DrawerRailState extends State<DrawerRail>
       leadingIcon: icon == null
           ? null
           : Icon(icon, size: theme.iconSize, color: theme.iconColor),
-      menuChildren: _flyoutChildren(
-        theme,
-        _groupFlyoutItems(group, selected, theme),
-      ),
+      menuChildren: [
+        for (final child in _flyoutChildren(
+          theme,
+          _groupFlyoutItems(group, selected, theme),
+        ))
+          // A submenu draws in an overlay of its own: moving into it read as
+          // leaving the rail's flyout, which closed under the pointer.
+          MouseRegion(
+            onEnter: (_) => _onSubmenuHover(true, theme),
+            onExit: (_) => _onSubmenuHover(false, theme),
+            child: child,
+          ),
+      ],
       child: Text(
         group.label,
         style: (active ? theme.selectedLabelTextStyle : theme.labelTextStyle)
@@ -2551,6 +2582,10 @@ class _ModeButtonState extends State<_ModeButton> {
   final _menu = MenuController();
   final _arrowFocus = FocusNode();
   bool _hovered = false;
+  bool _focused = false;
+
+  /// Whether this button turned the browser's context menu off.
+  bool _browserMenuOff = false;
 
   @override
   void initState() {
@@ -2559,9 +2594,43 @@ class _ModeButtonState extends State<_ModeButton> {
   }
 
   @override
+  void didUpdateWidget(_ModeButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncBrowserMenu();
+  }
+
+  @override
   void dispose() {
+    // An unmounted region never sees the pointer leave.
+    _hovered = _focused = false;
+    _syncBrowserMenu();
     _arrowFocus.dispose();
     super.dispose();
+  }
+
+  void _hover(bool hovered) {
+    if (!mounted) return;
+    setState(() => _hovered = hovered);
+    _syncBrowserMenu();
+  }
+
+  /// On the web the browser answers a right-click, Shift+F10 and the
+  /// context-menu key with its own menu, opened over the mode menu, so it is
+  /// off while the pointer is over the button or the button has focus.
+  void _syncBrowserMenu() {
+    final off =
+        (_hovered || _focused) && widget.style != DrawerCollapseButton.menu;
+    if (!kIsWeb || off == _browserMenuOff) return;
+    // An app that turned it off itself keeps it off.
+    // shortcut: `enabled` lags its async setter by a frame, so two such
+    // buttons edge to edge could misread it; count owners if that ever ships.
+    if (off && !BrowserContextMenu.enabled) return;
+    _browserMenuOff = off;
+    unawaited(
+      off
+          ? BrowserContextMenu.disableContextMenu()
+          : BrowserContextMenu.enableContextMenu(),
+    );
   }
 
   void _rebuild() {
@@ -2650,7 +2719,7 @@ class _ModeButtonState extends State<_ModeButton> {
       builder: (context, controller, _) {
         final arrowShown =
             _hovered || _arrowFocus.hasFocus || controller.isOpen;
-        return TooltipVisibility(
+        final button = TooltipVisibility(
           visible: !controller.isOpen,
           child: switch (widget.style) {
             DrawerCollapseButton.menu => IconButton(
@@ -2659,48 +2728,59 @@ class _ModeButtonState extends State<_ModeButton> {
                 icon: Icon(theme.modeIcon),
                 onPressed: _toggleMenu,
               ),
-            DrawerCollapseButton.toggleWithArrow => MouseRegion(
-                onEnter: (_) => setState(() => _hovered = true),
-                onExit: (_) => setState(() => _hovered = false),
-                child: Stack(
-                  children: [
-                    _toggleWithContextMenu(),
-                    PositionedDirectional(
-                      end: 0,
-                      bottom: 0,
-                      // Hidden, it must not take taps either: a touch screen
-                      // never hovers, so the toggle's corner opened the menu.
-                      child: IgnorePointer(
-                        ignoring: !arrowShown,
-                        child: AnimatedOpacity(
-                          opacity: arrowShown ? 1 : 0,
-                          duration: theme.hoverAnimationDuration,
-                          child: IconButton(
-                            focusNode: _arrowFocus,
-                            tooltip: widget.labels.modeTooltip,
-                            color: widget.color,
-                            iconSize: 16,
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            // 24 px: the smallest target WCAG allows a pointer.
-                            constraints: const BoxConstraints.tightFor(
-                              width: 24,
-                              height: 24,
-                            ),
-                            style: const ButtonStyle(
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            icon: Icon(theme.groupTrailingIcon),
-                            onPressed: _toggleMenu,
+            DrawerCollapseButton.toggleWithArrow => Stack(
+                children: [
+                  _toggleWithContextMenu(),
+                  PositionedDirectional(
+                    end: 0,
+                    bottom: 0,
+                    // Hidden, it must not take taps either: a touch screen
+                    // never hovers, so the toggle's corner opened the menu.
+                    child: IgnorePointer(
+                      ignoring: !arrowShown,
+                      child: AnimatedOpacity(
+                        opacity: arrowShown ? 1 : 0,
+                        duration: theme.hoverAnimationDuration,
+                        child: IconButton(
+                          focusNode: _arrowFocus,
+                          tooltip: widget.labels.modeTooltip,
+                          color: widget.color,
+                          iconSize: 16,
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          // 16 px once compact density takes its 8 off: a
+                          // 24 px target here would cover the chevron's
+                          // centre and take its clicks.
+                          constraints: const BoxConstraints.tightFor(
+                            width: 24,
+                            height: 24,
                           ),
+                          style: const ButtonStyle(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: Icon(theme.groupTrailingIcon),
+                          onPressed: _toggleMenu,
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             _ => _toggleWithContextMenu(),
           },
+        );
+        return MouseRegion(
+          onEnter: (_) => _hover(true),
+          onExit: (_) => _hover(false),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (focused) {
+              _focused = focused;
+              _syncBrowserMenu();
+            },
+            child: button,
+          ),
         );
       },
     );
@@ -2742,7 +2822,8 @@ class _FlyoutReveal extends StatelessWidget {
       curve: theme.groupAnimationCurve,
       child: surface,
       builder: (context, t, child) => Opacity(
-        opacity: t,
+        // An overshooting groupAnimationCurve (easeOutBack) runs t past 1.
+        opacity: t.clamp(0.0, 1.0),
         child: Transform.translate(
           offset: Offset(slide * (1 - t), 0),
           child: child,

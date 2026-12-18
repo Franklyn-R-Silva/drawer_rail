@@ -150,6 +150,30 @@ void main() {
       expect(t.labelTextStyle?.fontSize, 13);
     });
 
+    test('compact never grows a smaller design', () {
+      final t = DrawerRailTheme.compact(
+        base: DrawerRailTheme.version(DrawerRailDesign.v3),
+      );
+      expect(t.railItemHeight, 32);
+      expect(t.iconSize, 16);
+      expect(t.railIconSize, 16);
+      expect(t.itemBorderRadius, 6);
+    });
+
+    test('v3 in dark mode keeps its bar apart from the selected tint', () {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: Brightness.dark,
+      );
+      final t = DrawerRailTheme.version(
+        DrawerRailDesign.v3,
+        brightness: Brightness.dark,
+      ).resolve(scheme);
+      expect(t.selectedColor, scheme.secondaryContainer);
+      expect(t.indicatorColor, isNot(t.selectedColor));
+      expect(t.hoverHighlightColor, isNot(const Color(0x14223548)));
+    });
+
     test('the new fields survive copyWith and switch halfway in lerp', () {
       const a = DrawerRailTheme();
       final b = a.copyWith(
@@ -167,6 +191,59 @@ void main() {
   });
 
   group('fluid collapse', () {
+    testWidgets('a bouncing collapse keeps the panel until it settles',
+        (tester) async {
+      final c = DrawerRailController();
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            entries: [_link('Home', icon: Icons.home)],
+            theme: const DrawerRailTheme(
+              design: DrawerRailDesign.v2,
+              animationDuration: Duration(milliseconds: 400),
+              // Clamped, it touches 0 early and leaves it again.
+              animationCurve: Curves.elasticOut,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      c.setCollapsed(true);
+      await tester.pump();
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('Home'), findsOneWidget, reason: 'frame $i');
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsNothing);
+    });
+
+    testWidgets('an overshooting group curve opens a v2 flyout',
+        (tester) async {
+      final c = DrawerRailController(collapsed: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            entries: _nested(),
+            theme: const DrawerRailTheme(
+              design: DrawerRailDesign.v2,
+              groupAnimationCurve: Curves.easeOutBack,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.sell));
+      // Past 1 halfway through.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(find.text('Leads'), findsOneWidget);
+    });
+
     testWidgets('the panel turns into the rail without a jump', (tester) async {
       final c = DrawerRailController();
       addTearDown(c.dispose);
@@ -602,6 +679,62 @@ void main() {
       expect(c.collapsed, isTrue);
     });
 
+    testWidgets('toggleWithArrow: a hovered chevron still toggles',
+        (tester) async {
+      final c = await pump(tester, DrawerCollapseButton.toggleWithArrow);
+      await _hover(tester, find.byTooltip('Collapse'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Collapse'));
+      await tester.pumpAndSettle();
+      expect(find.text('Collapsed'), findsNothing);
+      expect(c.collapsed, isTrue);
+    });
+
+    testWidgets('toggleWithContextMenu: a right-click offers the modes',
+        (tester) async {
+      await pump(tester, DrawerCollapseButton.toggleWithContextMenu);
+      await tester.tap(
+        find.byTooltip('Collapse'),
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Expand on hover'), findsOneWidget);
+    });
+
+    testWidgets('turning "close on exit" off shows the panel it hid',
+        (tester) async {
+      final c = DrawerRailController();
+      addTearDown(c.dispose);
+      Widget app(bool autoCollapse) => _wrap(
+            Row(
+              children: [
+                DrawerRail(
+                  controller: c,
+                  entries: [_link('Home', icon: Icons.home)],
+                  theme: DrawerRailTheme.hoverAdaptive(
+                    autoCollapse: autoCollapse,
+                  ),
+                ),
+                const Expanded(child: SizedBox.expand()),
+              ],
+            ),
+          );
+      await tester.pumpWidget(app(true));
+      await tester.pumpAndSettle();
+      final gesture = await _hover(tester, find.byIcon(Icons.home));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.moveTo(const Offset(700, 300));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(c.hoverHidden, isTrue);
+
+      await tester.pumpWidget(app(false));
+      await tester.pumpAndSettle();
+      expect(c.hoverHidden, isFalse);
+      expect(c.railCollapsed, isFalse);
+    });
+
     testWidgets('expandOnHover peeks the rail open whatever the theme says',
         (tester) async {
       final c = DrawerRailController(mode: DrawerRailMode.expandOnHover);
@@ -682,6 +815,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SubmenuButton), findsOneWidget);
       await tester.tap(find.text('Orders'));
+      await tester.pumpAndSettle();
+      expect(find.text('Returns'), findsOneWidget);
+    });
+
+    testWidgets('a hover-opened flyout stays open in its submenu',
+        (tester) async {
+      final c = DrawerRailController(collapsed: true);
+      addTearDown(c.dispose);
+      await tester.pumpWidget(
+        _wrap(
+          DrawerRail(
+            controller: c,
+            entries: _nested(),
+            theme: const DrawerRailTheme(
+              groupTrigger: DrawerActivationMode.hover,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await _hover(tester, find.byIcon(Icons.sell));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      await gesture.moveTo(tester.getCenter(find.text('Orders')));
+      await tester.pumpAndSettle();
+      expect(find.text('Returns'), findsOneWidget);
+
+      await gesture.moveTo(tester.getCenter(find.text('Returns')));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Returns'), findsOneWidget);
     });
@@ -1031,6 +1193,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.mode, DrawerRailMode.expandOnHover);
       expect(c.railCollapsed, isTrue);
+    });
+
+    testWidgets('its menu button sits over a right-side rail', (tester) async {
+      await pumpShell(
+        tester,
+        theme: const DrawerRailTheme(position: DrawerRailPosition.right),
+      );
+      expect(
+        tester.getCenter(find.byTooltip('Collapse')).dx,
+        greaterThan(tester.getCenter(find.byTooltip('Help')).dx),
+      );
     });
 
     testWidgets("it takes the drawer's colors", (tester) async {
