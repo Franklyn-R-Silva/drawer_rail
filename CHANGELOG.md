@@ -2,6 +2,11 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## Unreleased
+
+- **Fixed: a short `DrawerRailShellBar` title beside a search left a gap after
+  the last action**; the search and the actions now reach the end of the bar.
+
 ## 0.11.0
 
 Hover, smoothed out: found by sweeping the pointer over the live demo. A
