@@ -292,16 +292,14 @@ class _DrawerRailShellBarState extends State<DrawerRailShellBar> {
               ),
               child: widget.logo,
             ),
-          // Without a field beside it, the title takes the room there is.
+          // Fills its share even when short: no gap after the actions.
           if (styledTitle != null)
-            showField
-                ? Flexible(child: styledTitle)
-                : Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: styledTitle,
-                    ),
-                  )
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: styledTitle,
+              ),
+            )
           else if (!showField)
             const Spacer(),
           if (showField)

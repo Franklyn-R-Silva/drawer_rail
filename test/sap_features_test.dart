@@ -1411,6 +1411,25 @@ void main() {
       expect(help.right, greaterThan(800 - 40));
     });
 
+    testWidgets('a short title leaves no gap after the actions',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            appBar: DrawerRailShellBar(
+              title: Text('Chat'),
+              search: TextField(),
+              actions: [Icon(Icons.help_outline, key: Key('help'))],
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getRect(find.byKey(const Key('help'))).right,
+        greaterThan(800 - 40),
+      );
+    });
+
     testWidgets('on a phone, search folds into a button', (tester) async {
       Future<void> pumpAt(double width) async {
         tester.view.physicalSize = Size(width, 800);
