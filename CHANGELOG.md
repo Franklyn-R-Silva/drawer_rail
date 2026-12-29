@@ -2,7 +2,7 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
-## Unreleased
+## 0.11.1
 
 - **Fixed: a short `DrawerRailShellBar` title beside a search left a gap after
   the last action**; the search and the actions now reach the end of the bar.
