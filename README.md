@@ -131,7 +131,7 @@ Add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  drawer_rail: ^0.11.1
+  drawer_rail: ^0.11.2
 ```
 
 Or let pub add it for you:
@@ -1034,7 +1034,7 @@ change it. Defaults in parentheses.
 | `groupChildIndent` (`24`) | How far a group's children are indented from the start edge (the right one in a right-to-left app), so the hierarchy reads. |
 | `headerPadding` (`16, 12, 8, 8`) / `railHeaderPadding` (`12` above and below) | Padding around the header in the panel / in the rail. |
 | `searchPadding` (`16, 0, 16, 8`) | Padding around the search field. The field's own height comes from `searchDecoration`. |
-| `footerMaxHeight` (none) | The tallest the footer may grow. Taller footer content scrolls inside that height instead of taking room from the menu. |
+| `footerMaxHeight` (none) | The tallest the footer may grow. Taller footer content scrolls inside that height instead of taking room from the menu. In a window too short for it, the footer shrinks and scrolls either way. |
 | `iconSpacing` (`16`) | The space between an item's icon and its label in the panel. |
 | `dynamicWidth` (`false`) | The panel narrows to its widest entry, with `expandedWidth` as the most it may take. Entries inside closed groups count too, so opening a group never widens the drawer. |
 | `wrapLabels` (`false`) | A label too long for its line wraps onto the next instead of ending in an ellipsis. |

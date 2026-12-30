@@ -886,38 +886,34 @@ class _DrawerRailState extends State<DrawerRail>
                       // SelectionArea, a drag across the drawer used to leave a
                       // selection highlight trailing over every label.
                       child: SelectionContainer.disabled(
-                        child: Column(
+                        child: CustomMultiChildLayout(
+                          delegate: _DrawerLayout(),
                           children: [
-                            _buildHeader(collapsed, theme, panelWidth),
-                            if (widget.showSearch)
-                              _buildSearch(railTree, v, theme),
-                            Expanded(child: _buildMenu(railTree, v, theme)),
-                            if (widget.footerEntries.isNotEmpty) ...[
-                              Divider(height: 1, color: theme.dividerColor),
-                              Padding(
-                                padding: theme.contentPadding,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (final e in widget.footerEntries)
-                                      _entry(
-                                        e,
-                                        railTree,
-                                        v,
-                                        _controller.selectedId,
-                                        theme,
-                                      ),
-                                  ],
-                                ),
+                            LayoutId(
+                              id: _Slot.head,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildHeader(collapsed, theme, panelWidth),
+                                  if (widget.showSearch)
+                                    _buildSearch(railTree, v, theme),
+                                ],
                               ),
-                            ],
-                            if (widget.footerBuilder != null) ...[
-                              if (widget.showFooterDivider)
-                                Divider(height: 1, color: theme.dividerColor),
-                              _buildFooter(collapsed, theme, panelWidth),
-                            ],
+                            ),
+                            LayoutId(
+                              id: _Slot.menu,
+                              child: _buildMenu(railTree, v, theme),
+                            ),
+                            LayoutId(
+                              id: _Slot.foot,
+                              child: _buildFoot(
+                                collapsed,
+                                railTree,
+                                v,
+                                theme,
+                                panelWidth,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1193,13 +1189,72 @@ class _DrawerRailState extends State<DrawerRail>
 
   // ---- Footer --------------------------------------------------------------
 
+  /// Everything below the menu: the footer entries, then the footer. Scrolls
+  /// as one when the window is too short for it.
+  Widget _buildFoot(
+    bool collapsed,
+    bool railTree,
+    double v,
+    ResolvedDrawerRailTheme theme,
+    double panelWidth,
+  ) {
+    final hasEntries = widget.footerEntries.isNotEmpty;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // A capped footer scrolls on its own, and a drag that starts on it
+        // never reaches the scroll view around it. Without room to drag
+        // beside it, the cap goes and the two scroll as one.
+        // shortcut: takes the footer entries to be at least a rail button
+        // tall; measure them if a theme with shorter ones ever matters.
+        final beside = (hasEntries ? theme.railItemHeight : 0) +
+            (widget.showFooterDivider ? 1 : 0);
+        final cap = theme.footerMaxHeight;
+        final maxHeight = cap != null && cap + beside > constraints.maxHeight
+            ? double.infinity
+            : cap;
+        return SingleChildScrollView(
+          primary: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasEntries) ...[
+                Divider(height: 1, color: theme.dividerColor),
+                Padding(
+                  padding: theme.contentPadding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final e in widget.footerEntries)
+                        _entry(e, railTree, v, _controller.selectedId, theme),
+                    ],
+                  ),
+                ),
+              ],
+              if (widget.footerBuilder != null) ...[
+                if (widget.showFooterDivider)
+                  Divider(height: 1, color: theme.dividerColor),
+                _buildFooter(collapsed, theme, panelWidth, maxHeight),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildFooter(
     bool collapsed,
     ResolvedDrawerRailTheme theme,
     double panelWidth,
+    double? maxHeight,
   ) {
-    var footer = widget.footerBuilder!(context, collapsed);
-    final maxHeight = theme.footerMaxHeight;
+    // A Material of its own, inside the scroll views: a ListTile's color and
+    // splash, drawn on the drawer's, would show past them once it scrolls.
+    Widget footer = Material(
+      type: MaterialType.transparency,
+      child: widget.footerBuilder!(context, collapsed),
+    );
     if (maxHeight != null) {
       footer = ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
@@ -2848,6 +2903,32 @@ class _FlyoutReveal extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _Slot { head, menu, foot }
+
+/// Stacks the drawer's parts: the head at its own height, the foot at its own
+/// height up to what the head leaves, and the menu in the rest. A head taller
+/// than the window runs past its end, where the drawer clips it.
+class _DrawerLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    final width = BoxConstraints.tightFor(width: size.width);
+    final head = layoutChild(_Slot.head, width).height;
+    final room = math.max(0.0, size.height - head);
+    final foot =
+        layoutChild(_Slot.foot, width.copyWith(maxHeight: room)).height;
+    layoutChild(
+      _Slot.menu,
+      BoxConstraints.tight(Size(size.width, room - foot)),
+    );
+    positionChild(_Slot.head, Offset.zero);
+    positionChild(_Slot.menu, Offset(0, head));
+    positionChild(_Slot.foot, Offset(0, head + room - foot));
+  }
+
+  @override
+  bool shouldRelayout(_DrawerLayout oldDelegate) => false;
 }
 
 /// Lays [child] out [width] wide whatever room it is given, clipping what

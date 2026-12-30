@@ -2171,10 +2171,12 @@ void main() {
       );
 
       await tester.pumpWidget(drawer(maxHeight: 80));
-      final scroll = find.ancestor(
-        of: find.byKey(const Key('footer')),
-        matching: find.byType(SingleChildScrollView),
-      );
+      final scroll = find
+          .ancestor(
+            of: find.byKey(const Key('footer')),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first;
       expect(tester.getSize(scroll).height, 80);
 
       // What the cap hides is still reachable by scrolling.
@@ -2183,6 +2185,210 @@ void main() {
       final viewport = tester.getRect(scroll);
       final signOut = tester.getCenter(find.text('Sign out'));
       expect(viewport.contains(signOut), isTrue);
+    });
+
+    group('in a short window', () {
+      Widget drawer({
+        double? cap,
+        DrawerRailTheme? theme,
+        bool withEntries = false,
+      }) =>
+          _wrap(
+            Row(
+              children: [
+                DrawerRail(
+                  controller: controller,
+                  entries: entries(),
+                  theme: theme ?? DrawerRailTheme(footerMaxHeight: cap),
+                  headerBuilder: (_, __) => const Text('Logo'),
+                  footerEntries: [
+                    if (withEntries)
+                      DrawerLink(
+                        id: 'help',
+                        label: 'Help',
+                        icon: Icons.help,
+                        onTap: (_) {},
+                      ),
+                  ],
+                  footerBuilder: (_, __) => SizedBox(
+                    height: 120,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: IconButton(
+                        icon: const Icon(Icons.logout),
+                        onPressed: () {},
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+      void resize(WidgetTester tester, double height) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(800, height);
+        addTearDown(tester.view.reset);
+      }
+
+      final signOut = find.byIcon(Icons.logout).hitTestable();
+      final help = find.byIcon(Icons.help).hitTestable();
+
+      for (final cap in <double?>[null, 80]) {
+        for (final collapsed in [false, true]) {
+          for (final withEntries in [false, true]) {
+            final shape = '${collapsed ? 'rail' : 'panel'}, cap $cap, '
+                '${withEntries ? 'with' : 'without'} footer entries';
+
+            testWidgets('nothing overflows: $shape', (tester) async {
+              controller.setCollapsed(collapsed);
+              // 60 is less than the header and the search need.
+              for (final height in <double>[600, 300, 240, 200, 180, 60]) {
+                resize(tester, height);
+                await tester.pumpWidget(
+                  drawer(cap: cap, withEntries: withEntries),
+                );
+                expect(tester.takeException(), isNull, reason: '$height');
+              }
+            });
+
+            testWidgets('a drag reaches the whole foot: $shape',
+                (tester) async {
+              controller.setCollapsed(collapsed);
+              for (final height in <double>[260, 240, 220, 200]) {
+                resize(tester, height);
+                await tester.pumpWidget(
+                  drawer(cap: cap, withEntries: withEntries),
+                );
+                final logo = tester.getTopLeft(find.text('Logo'));
+
+                // From the bottom edge down to the end, then back to the top
+                // from the foot's first visible row.
+                await tester.dragFrom(
+                  Offset(20, height - 5),
+                  const Offset(0, -400),
+                );
+                await tester.pumpAndSettle();
+                expect(signOut, findsOneWidget, reason: '$height');
+                if (withEntries) {
+                  final foot = tester.getRect(
+                    find
+                        .ancestor(
+                          of: find.byIcon(Icons.help),
+                          matching: find.byType(SingleChildScrollView),
+                        )
+                        .first,
+                  );
+                  await tester.dragFrom(
+                    foot.topLeft + const Offset(20, 5),
+                    const Offset(0, 400),
+                  );
+                  await tester.pumpAndSettle();
+                  expect(help, findsOneWidget, reason: '$height');
+                }
+                expect(tester.getTopLeft(find.text('Logo')), logo);
+              }
+            });
+          }
+        }
+      }
+
+      testWidgets('the wheel and Tab leave the header in place',
+          (tester) async {
+        resize(tester, 200);
+        await tester.pumpWidget(drawer(withEntries: true));
+        final logo = tester.getTopLeft(find.text('Logo'));
+
+        for (var i = 0; i < 5; i++) {
+          await tester.sendEventToBinding(
+            const PointerScrollEvent(
+              position: Offset(20, 190),
+              scrollDelta: Offset(0, 100),
+            ),
+          );
+          await tester.pump();
+        }
+        expect(signOut, findsOneWidget);
+        expect(tester.getTopLeft(find.text('Logo')), logo);
+
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          expect(tester.getTopLeft(find.text('Logo')), logo);
+        }
+      });
+
+      testWidgets("a ListTile's color stays inside the foot", (tester) async {
+        resize(tester, 200);
+        for (final cap in <double?>[null, 80]) {
+          await tester.pumpWidget(
+            _wrap(
+              Row(
+                children: [
+                  DrawerRail(
+                    controller: controller,
+                    entries: entries(),
+                    theme: DrawerRailTheme(footerMaxHeight: cap),
+                    footerBuilder: (_, __) => const ListTile(
+                      tileColor: Colors.red,
+                      title: Text('Account'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+          // The color is drawn on the nearest Material: outside the scroll
+          // views, nothing would clip it.
+          final canvas = find
+              .ancestor(
+                of: find.byType(ListTile),
+                matching: find.byType(Material),
+              )
+              .first;
+          expect(
+            find.ancestor(
+              of: canvas,
+              matching: find.byType(SingleChildScrollView),
+            ),
+            findsNWidgets(cap == null ? 1 : 2),
+          );
+        }
+      });
+
+      const base = DrawerRailTheme(footerMaxHeight: 80);
+      for (final MapEntry(key: name, value: theme) in {
+        'v1': base,
+        'v3': DrawerRailTheme.version(DrawerRailDesign.v3, base: base),
+        'compact': DrawerRailTheme.compact(base: base),
+      }.entries) {
+        for (final collapsed in [false, true]) {
+          testWidgets(
+              'the cap holds while everything fits: '
+              '$name ${collapsed ? 'rail' : 'panel'}', (tester) async {
+            controller.setCollapsed(collapsed);
+            Future<double> menuAt(double height) async {
+              resize(tester, height);
+              await tester.pumpWidget(
+                drawer(theme: theme, withEntries: true),
+              );
+              await tester.pumpAndSettle();
+              final capped = find
+                  .ancestor(
+                    of: find.byIcon(Icons.logout),
+                    matching: find.byType(SingleChildScrollView),
+                  )
+                  .first;
+              expect(tester.getRect(capped).height, 80);
+              expect(tester.getRect(capped).bottom, height);
+              return tester.getSize(find.byType(ListView)).height;
+            }
+
+            // The shortest window that fits all but the menu.
+            expect(await menuAt(600 - await menuAt(600)), 0);
+          });
+        }
+      }
     });
 
     testWidgets(
