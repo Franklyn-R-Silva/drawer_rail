@@ -2,6 +2,12 @@
 
 <!-- Add upcoming changes under a new "## Unreleased" heading. -->
 
+## 0.11.2
+
+- **Fixed: the drawer overflowed at the bottom in a very short window.** The
+  `footerEntries` and the footer now shrink to the space below the header and
+  the search, and scroll inside it. Where everything fits, nothing changes.
+
 ## 0.11.1
 
 - **Fixed: a short `DrawerRailShellBar` title beside a search left a gap after

@@ -254,6 +254,9 @@ class DrawerRailTheme extends ThemeExtension<DrawerRailTheme> {
   /// `footerBuilder` content is taller, the footer scrolls inside that height
   /// instead of taking room from the menu. `null` (the default) lets the
   /// footer take its natural height.
+  ///
+  /// In a window too short for it, the footer shrinks and scrolls together
+  /// with `DrawerRail.footerEntries`, whatever this is.
   final double? footerMaxHeight;
 
   /// The drawer surface color. Defaults to [ColorScheme.surface].
